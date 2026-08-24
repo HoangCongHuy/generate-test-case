@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Hồ sơ mô hình — TestCase Generator{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h5 mb-0">Hồ sơ mô hình</h1>
+  <a class="btn btn-primary" href="/profiles/new"><i class="bi bi-plus-lg"></i> Tạo hồ sơ</a>
+</div>
+
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table mb-0 align-middle">
+  <thead class="table-light"><tr>
+    <th>Tên</th><th>Mức</th><th>Điểm cuối</th><th>Khả năng</th><th>Phạm vi</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for p in profiles %}
+    <tr>
+      <td>{{ p.name }}</td>
+      <td><span class="badge text-bg-secondary">{{ kind_labels[p.kind] }}</span></td>
+      <td class="small text-muted text-break" style="max-width:320px">{{ p.endpoint_url or '(mặc định của nhà cung cấp)' }}</td>
+      <td class="small">
+        {% if p.supports_vision %}<span class="badge text-bg-light border">ảnh</span>{% endif %}
+        {% if p.supports_json_schema %}<span class="badge text-bg-light border">ép JSON</span>
+        {% else %}<span class="badge text-bg-warning">ép bằng prompt</span>{% endif %}
+      </td>
+      <td class="small">{% if p.owner_user_id %}Cá nhân{% else %}Dùng chung{% endif %}</td>
+      <td class="text-end text-nowrap">
+        {% if p.id in editable_ids %}<a class="btn btn-sm btn-outline-primary" href="/profiles/{{ p.id }}">Sửa</a>{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="/profiles/{{ p.id }}/duplicate">Nhân bản</a>
+        <a class="btn btn-sm btn-outline-secondary" href="/profiles/{{ p.id }}/export">Xuất JSON</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

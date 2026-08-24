@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}TestCase Generator{% endblock %}</title>
+  <link rel="stylesheet" href="/static/vendor/bootstrap.min.css?v={{ static_version }}">
+  <link rel="stylesheet" href="/static/vendor/bootstrap-icons.css?v={{ static_version }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ static_version }}">
+</head>
+<body>
+{% if user %}
+<nav class="navbar navbar-expand-lg navbar-dark navbar-tcg">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand fw-semibold" href="/"><i class="bi bi-list-check"></i> TestCase Generator</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link {% if active == 'generate' %}active fw-semibold{% endif %}" href="/">Sinh testcase</a></li>
+        <li class="nav-item"><a class="nav-link {% if active == 'history' %}active fw-semibold{% endif %}" href="/history">Lịch sử</a></li>
+        <li class="nav-item"><a class="nav-link {% if active == 'profiles' %}active fw-semibold{% endif %}" href="/profiles">Hồ sơ mô hình</a></li>
+        <li class="nav-item"><a class="nav-link {% if active == 'settings' %}active fw-semibold{% endif %}" href="/settings">Cài đặt</a></li>
+        {% if user.is_admin %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle {% if active == 'admin' %}active fw-semibold{% endif %}" href="#" data-bs-toggle="dropdown">Quản trị</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="/admin/users">Người dùng</a></li>
+            <li><a class="dropdown-item" href="/admin/contexts">Bộ ngữ cảnh</a></li>
+            <li><a class="dropdown-item" href="/admin/taxonomy">Taxonomy</a></li>
+            <li><a class="dropdown-item" href="/admin/templates">Mẫu Excel</a></li>
+            <li><a class="dropdown-item" href="/admin/hosts">Miền cho phép</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="/admin/audit">Nhật ký thao tác</a></li>
+            <li><a class="dropdown-item" href="/admin/stats">Thống kê</a></li>
+          </ul>
+        </li>
+        {% endif %}
+      </ul>
+      <span class="navbar-text me-3">{{ user.full_name }}</span>
+      <form method="post" action="/logout" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-sm btn-outline-light">Đăng xuất</button>
+      </form>
+    </div>
+  </div>
+</nav>
+{% endif %}
+
+<div class="content-wrap">
+  {% block content %}{% endblock %}
+</div>
+
+<div id="toast-host" class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1080">
+  {% for kind, message in (flash or []) %}
+  <div class="toast align-items-center text-bg-{{ kind }} border-0 show mb-2">
+    <div class="d-flex"><div class="toast-body">{{ message }}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
+  </div>
+  {% endfor %}
+</div>
+
+<script src="/static/vendor/bootstrap.bundle.min.js?v={{ static_version }}"></script>
+<script src="/static/vendor/htmx.min.js?v={{ static_version }}"></script>
+<script src="/static/vendor/alpine.min.js?v={{ static_version }}" defer></script>
+<script>
+  /* Gắn CSRF vào mọi request ghi của HTMX (SRS NFR-S5) */
+  document.body.addEventListener('htmx:configRequest', function (evt) {
+    evt.detail.headers['X-CSRF-Token'] = document.querySelector('meta[name="csrf-token"]').content;
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+# /etc/cron.d/tcgen — dọn dữ liệu định kỳ (SRS NFR-O6) và sao lưu (ARCHITECTURE §11)
+0 2 * * * root docker compose -f /opt/testcase-gen/docker-compose.yml exec -T db \
+  pg_dump -U tcgen tcgen | gzip > /opt/backup/tcgen-$(date +\%F).sql.gz
+30 2 * * * root docker compose -f /opt/testcase-gen/docker-compose.yml exec -T app \
+  python -m app.cli purge-uploads
+40 2 * * * root docker compose -f /opt/testcase-gen/docker-compose.yml exec -T app \
+  python -m app.cli purge-audit
+*/10 * * * * root docker compose -f /opt/testcase-gen/docker-compose.yml exec -T app \
+  python -m app.cli reap-stale-generations

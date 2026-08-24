@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Quản trị — Người dùng{% endblock %}
+{% block content %}
+<h1 class="h5 mb-3">Quản trị — Người dùng</h1>
+{% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+{% if temp_password %}
+<div class="alert alert-success">
+  Mật khẩu tạm cho <strong>{{ temp_user }}</strong>: <code class="user-select-all fs-6">{{ temp_password }}</code>
+  <div class="small mt-1">Chỉ hiện một lần. Đọc cho người dùng; họ sẽ bị buộc đổi khi đăng nhập.</div>
+</div>
+{% endif %}
+
+<div class="card shadow-sm mb-3"><div class="table-responsive">
+<table class="table mb-0 align-middle">
+  <thead class="table-light"><tr>
+    <th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td><code>{{ u.username }}</code></td>
+      <td>{{ u.full_name }}</td>
+      <td>{% if u.is_admin %}<span class="badge text-bg-dark">Quản trị</span>{% else %}Người dùng{% endif %}</td>
+      <td>
+        {% if u.is_active %}<span class="badge text-bg-success">Hoạt động</span>
+        {% else %}<span class="badge text-bg-secondary">Đã khoá</span>{% endif %}
+        {% if u.must_change_password %}<span class="badge text-bg-warning">phải đổi mật khẩu</span>{% endif %}
+      </td>
+      <td class="small text-muted">{{ u.last_login_at.strftime('%d/%m/%Y %H:%M') if u.last_login_at else '—' }}</td>
+      <td class="text-end text-nowrap">
+        <form method="post" action="/admin/users/{{ u.id }}/toggle" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-secondary" {% if u.id == user.id %}disabled title="Không tự khoá chính mình"{% endif %}>
+            {{ 'Khoá' if u.is_active else 'Mở khoá' }}
+          </button>
+        </form>
+        <form method="post" action="/admin/users/{{ u.id }}/reset" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-warning">Đặt lại mật khẩu</button>
+        </form>
+        <form method="post" action="/admin/users/{{ u.id }}/delete" class="d-inline"
+              onsubmit="return confirm('Xoá tài khoản {{ u.username }}?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-danger" {% if u.id == user.id %}disabled{% endif %}>Xoá</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">Tạo tài khoản</div>
+  <form method="post" action="/admin/users" class="card-body row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3"><label class="form-label" for="username">Tên đăng nhập</label>
+      <input class="form-control" id="username" name="username" required pattern="[a-z0-9._-]{3,64}"
+             title="3–64 ký tự, chỉ chữ thường, số và . _ -"></div>
+    <div class="col-md-4"><label class="form-label" for="full_name">Họ tên</label>
+      <input class="form-control" id="full_name" name="full_name" required></div>
+    <div class="col-md-3"><label class="form-label" for="password">Mật khẩu tạm</label>
+      <input class="form-control" id="password" name="password" required minlength="8"></div>
+    <div class="col-md-2 d-flex align-items-end">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="is_admin" name="is_admin" value="1">
+        <label class="form-check-label" for="is_admin">Quản trị</label>
+      </div>
+    </div>
+    <div class="col-12"><button class="btn btn-primary">Tạo tài khoản</button></div>
+  </form>
+</div>
+{% endblock %}

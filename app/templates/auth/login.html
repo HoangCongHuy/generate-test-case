@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Đăng nhập — TestCase Generator{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-5 col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 text-center mb-1" style="color:#1f4e79">TestCase Generator</h1>
+        <p class="text-center text-muted small mb-4">Sinh testcase từ tài liệu nghiệp vụ</p>
+        {% if error %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endif %}
+        <form method="post" action="/login">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="mb-3">
+            <label class="form-label" for="username">Tên đăng nhập</label>
+            <input class="form-control" id="username" name="username" value="{{ username or '' }}" autofocus required>
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="password">Mật khẩu</label>
+            <input class="form-control" id="password" name="password" type="password" required>
+          </div>
+          <button class="btn btn-primary w-100">Đăng nhập</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

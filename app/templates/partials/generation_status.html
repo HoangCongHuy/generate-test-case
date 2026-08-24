@@ -1,0 +1,41 @@
+{# Mảnh trạng thái — tự hỏi lại mỗi 2 giây cho tới khi xong (SRS FR-5.9) #}
+<div id="generation-status"
+     {% if generation.is_running %}
+     hx-get="/generations/{{ generation.id }}/status" hx-trigger="every 2s" hx-swap="outerHTML"
+     {% endif %}>
+  {% if generation.is_running %}
+  <div class="card shadow-sm">
+    <div class="card-body d-flex align-items-center gap-3">
+      <div class="spinner-border text-primary"></div>
+      <div class="flex-grow-1">
+        <div class="fw-semibold">Đang sinh testcase…</div>
+        <div class="text-muted small">
+          {{ generation.provider_snapshot.get('profile_name', '') }} · {{ generation.model }}
+        </div>
+      </div>
+      <form method="post" action="/generations/{{ generation.id }}/cancel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline-secondary btn-sm">Huỷ</button>
+      </form>
+    </div>
+  </div>
+  {% elif generation.status == 'failed' %}
+  <div class="card border-danger shadow-sm">
+    <div class="card-body">
+      <h2 class="h6 text-danger"><i class="bi bi-x-octagon"></i> Sinh testcase thất bại</h2>
+      <p class="mb-2">{{ (generation.error_message or '').split('\n\n')[0] }}</p>
+      {% if generation.error_message and '\n\n' in generation.error_message %}
+      <details>
+        <summary class="text-primary small" style="cursor:pointer">Chi tiết kỹ thuật</summary>
+        <pre class="bg-light border rounded p-2 mt-2 small" style="max-height:320px;overflow:auto">{{ generation.error_message.split('\n\n', 1)[1] }}</pre>
+      </details>
+      {% endif %}
+      <div class="mt-3">
+        <a class="btn btn-primary btn-sm" href="/">Sửa đầu vào và thử lại</a>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div hx-get="/generations/{{ generation.id }}/grid" hx-trigger="load" hx-swap="outerHTML"></div>
+  {% endif %}
+</div>

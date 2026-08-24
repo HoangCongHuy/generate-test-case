@@ -1,0 +1,17 @@
+{# Kết quả kiểm tra kết nối — phải đủ 4 thứ để người dùng tự sửa cấu hình (SRS FR-10.7) #}
+<div class="alert {% if result.ok %}alert-success{% else %}alert-danger{% endif %} py-2 my-2 small">
+  <div>
+    <strong>{% if result.ok %}Kết nối được{% else %}Không kết nối được{% endif %}</strong>
+    {% if result.http_status %} · HTTP {{ result.http_status }}{% endif %}
+    {% if result.duration_ms %} · {{ result.duration_ms }} ms{% endif %}
+  </div>
+  {% if result.message %}<div class="mt-1">{{ result.message }}</div>{% endif %}
+  {% if result.extracted_value %}
+  <div class="mt-1">Trích theo đường dẫn → <code>{{ result.extracted_value }}</code></div>
+  {% endif %}
+  {% if result.body_excerpt %}
+  <details class="mt-1"><summary style="cursor:pointer">Thân phản hồi (rút gọn)</summary>
+    <pre class="bg-light border rounded p-2 mt-1 mb-0" style="max-height:220px;overflow:auto">{{ result.body_excerpt }}</pre>
+  </details>
+  {% endif %}
+</div>

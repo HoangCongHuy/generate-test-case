@@ -1,0 +1,37 @@
+{# Dải cảnh báo nhóm bắt buộc rỗng (SRS FR-6.9) #}
+<div id="coverage-warning"
+     hx-get="/generations/{{ generation.id }}/coverage" hx-trigger="refresh" hx-swap="outerHTML">
+  {% if missing %}
+  <div class="alert alert-danger d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      {% for g in missing %}
+      <strong>Nhóm {{ g }} ({{ group_names[g] }})</strong>{% if not loop.last %}, {% endif %}
+      {% endfor %}
+      chưa có case nào — đây là nhóm bắt buộc.
+    </div>
+    {% if can_edit %}
+    <div class="d-flex gap-2">
+      {% for g in missing %}
+      {# HTMX chứ không phải form thường: route trả về MẢNH lưới, điều hướng cả trang
+         sang mảnh đó sẽ ra một trang HTML cụt đầu cụt đuôi. #}
+      <button class="btn btn-sm btn-danger"
+              hx-post="/generations/{{ generation.id }}/regenerate"
+              hx-vals='{"group": "{{ g }}"}'
+              hx-target="#case-grid" hx-swap="outerHTML"
+              hx-indicator="#regen-{{ g }}">
+        <span id="regen-{{ g }}" class="htmx-indicator spinner-border spinner-border-sm"></span>
+        Sinh thêm nhóm {{ g }}
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% elif skipped %}
+  <div class="alert alert-warning py-2 small">
+    <i class="bi bi-info-circle"></i> Mô hình bỏ qua
+    {% for s in skipped %}<strong>nhóm {{ s.group }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}
+    — xem lý do ở cuối trang.
+  </div>
+  {% endif %}
+</div>

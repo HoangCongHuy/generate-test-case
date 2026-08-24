@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Lịch sử — TestCase Generator{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h5 mb-0">Lịch sử</h1>
+  <form class="d-flex" method="get" action="/history">
+    <input class="form-control form-control-sm" name="q" value="{{ query or '' }}" style="width:320px"
+           placeholder="Tìm theo màn hình hoặc ticket…">
+    <button class="btn btn-sm btn-outline-secondary ms-2">Tìm</button>
+  </form>
+</div>
+
+{% if not generations %}
+<div class="card shadow-sm"><div class="card-body text-center py-5">
+  <i class="bi bi-clock-history fs-1 text-muted"></i>
+  <h2 class="h6 mt-3">{% if query %}Không tìm thấy lần sinh nào khớp "{{ query }}".{% else %}Chưa có lần sinh nào.{% endif %}</h2>
+  <a class="btn btn-primary mt-2" href="/">Sinh bộ testcase đầu tiên</a>
+</div></div>
+{% else %}
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-hover mb-0 align-middle">
+  <thead class="table-light">
+    <tr><th>Thời điểm</th><th>Màn hình</th><th>Ticket</th><th>Model</th><th>Kết quả</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for g in generations %}
+    <tr>
+      <td class="text-nowrap small">{{ g.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ g.screen_name }}
+        {% if g.user_id != user.id %}<span class="badge text-bg-info">được chia sẻ</span>{% endif %}</td>
+      <td class="small">{{ g.ticket or '—' }}</td>
+      <td class="small text-muted">{{ g.model }}</td>
+      <td>
+        {% if g.status == 'done' %}<span class="badge text-bg-success">{{ counts.get(g.id, 0) }} case</span>
+        {% elif g.status == 'failed' %}<span class="badge text-bg-danger">lỗi</span>
+        {% elif g.status == 'cancelled' %}<span class="badge text-bg-secondary">đã huỷ</span>
+        {% else %}<span class="badge text-bg-primary">đang chạy</span>{% endif %}
+      </td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="/generations/{{ g.id }}">Mở</a>
+        {% if g.user_id == user.id %}
+        <button class="btn btn-sm btn-outline-danger" hx-delete="/generations/{{ g.id }}"
+                hx-confirm="Xoá lần sinh '{{ g.screen_name }}'? Toàn bộ case và tệp đính kèm sẽ mất."
+                hx-target="closest tr" hx-swap="outerHTML swap:0.2s">Xoá</button>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endif %}
+{% endblock %}

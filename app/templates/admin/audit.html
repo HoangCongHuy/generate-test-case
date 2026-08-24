@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Quản trị — Nhật ký thao tác{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h5 mb-0">Quản trị — Nhật ký thao tác</h1>
+  <form class="d-flex gap-2" method="get" action="/admin/audit">
+    <input class="form-control form-control-sm" name="action" value="{{ action_filter or '' }}"
+           placeholder="Lọc theo thao tác" style="width:220px">
+    <div class="form-check form-check-inline align-self-center">
+      <input class="form-check-input" type="checkbox" id="only_fail" name="only_failure" value="1"
+             {% if only_failure %}checked{% endif %}>
+      <label class="form-check-label small" for="only_fail">Chỉ thất bại</label>
+    </div>
+    <button class="btn btn-sm btn-outline-secondary">Lọc</button>
+  </form>
+</div>
+
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-sm mb-0 align-middle">
+  <thead class="table-light"><tr>
+    <th>Thời điểm</th><th>Người dùng</th><th>Thao tác</th><th>Đối tượng</th>
+    <th>Kết quả</th><th>IP</th><th>Mã request</th>
+  </tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr class="{% if e.result == 'failure' or e.action in warn_actions %}table-warning{% endif %}">
+      <td class="text-nowrap small">{{ e.created_at.strftime('%d/%m %H:%M:%S') }}</td>
+      <td class="small">{{ e.username_snapshot }}</td>
+      <td><code class="small">{{ e.action }}</code></td>
+      <td class="small text-muted">{{ e.target_type or '' }} {{ e.target_id or '' }}</td>
+      <td>{% if e.result == 'success' %}<span class="badge text-bg-success">ok</span>
+          {% else %}<span class="badge text-bg-danger">lỗi</span>{% endif %}</td>
+      <td class="small text-muted">{{ e.ip or '—' }}</td>
+      <td class="small text-muted font-monospace">{{ (e.request_id or '')[:8] }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="text-center text-muted py-4">Chưa có bản ghi nào.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+<div class="text-muted small mt-2">Nhật ký giữ {{ retention_days }} ngày theo cấu hình <code>AUDIT_RETENTION_DAYS</code>.</div>
+{% endblock %}

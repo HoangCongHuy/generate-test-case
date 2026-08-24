@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push: { branches: [main] }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_USER: test
+          POSTGRES_DB: test
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-retries 5
+        ports: ["5432:5432"]
+    env:
+      DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
+      SECRET_KEY: ci-secret
+      ENCRYPTION_KEY: kSDvZC7-3Ug8s0zbEBJf3aBmKDpsdvcQAgpTk8YXtA0=
+      UPLOAD_DIR: ./storage/uploads
+      TEMPLATE_DIR: ./storage/templates
+      ALLOWED_MODEL_HOSTS: api.anthropic.com,api.openai.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app/providers app/schemas app/export
+      # Chạy trên CSDL rỗng ở mỗi lần CI — bắt bản di trú hỏng trước khi tới máy chủ
+      - run: alembic upgrade head
+      - run: pytest -q
+      # Mẫu Excel mặc định phải khớp với script sinh ra nó
+      - name: Mẫu mặc định không lệch khỏi script
+        run: |
+          python scripts/build_default_template.py
+          git diff --exit-code --stat app/export/templates/ \
+            || (echo "Mẫu mặc định lệch khỏi scripts/build_default_template.py"; exit 1)

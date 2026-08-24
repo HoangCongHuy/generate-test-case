@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Quản trị — Mẫu Excel{% endblock %}
+{% block content %}
+<h1 class="h5 mb-3">Quản trị — Mẫu Excel</h1>
+{% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+
+{% for t in templates %}
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <h2 class="h6 mb-1">
+          {% if t.is_default %}<i class="bi bi-star-fill text-warning"></i>{% endif %}
+          {{ t.name }}
+          {% if t.is_builtin %}<span class="badge text-bg-secondary">cài sẵn</span>{% endif %}
+        </h2>
+        <div class="text-muted small">
+          {{ t.file_path }} · trang <code>{{ t.sheet_name or '(đầu tiên)' }}</code>
+          · tiêu đề dòng {{ t.header_row or '(tự dò)' }}
+        </div>
+      </div>
+      <div class="text-nowrap">
+        {% if not t.is_default %}
+        <form method="post" action="/admin/templates/{{ t.id }}/default" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-primary">Đặt làm mặc định</button>
+        </form>
+        {% endif %}
+        {% if t.is_builtin %}
+        <span class="text-muted small ms-2" title="Mẫu mặc định không xoá và không sửa đè được">
+          <i class="bi bi-lock"></i> chỉ nhân bản được
+        </span>
+        {% else %}
+        <form method="post" action="/admin/templates/{{ t.id }}/delete" class="d-inline"
+              onsubmit="return confirm('Xoá mẫu {{ t.name }}?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-danger">Xoá</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if t.unmapped_columns_json %}
+    <div class="alert alert-warning py-2 small mt-3 mb-0">
+      <strong>{{ t.unmapped_columns_json | length }} cột chưa ánh xạ:</strong>
+      {{ t.unmapped_columns_json | join(', ') }}
+      <form method="post" action="/admin/templates/{{ t.id }}/alias" class="row g-2 mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="col-md-5">
+          <select class="form-select form-select-sm" name="alias">
+            {% for col in t.unmapped_columns_json %}<option value="{{ col }}">{{ col }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-auto align-self-center">ánh xạ tới</div>
+        <div class="col-md-4">
+          <select class="form-select form-select-sm" name="target">
+            {% for title in standard_columns %}<option value="{{ title }}">{{ title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-primary">Thêm bí danh</button></div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if t.column_alias_json %}
+    <div class="mt-2 small text-muted">
+      Bí danh đã cấu hình:
+      {% for k, v in t.column_alias_json.items() %}<code>{{ k }} → {{ v }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">Nạp mẫu mới</div>
+  <form method="post" action="/admin/templates" enctype="multipart/form-data" class="card-body row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-5"><label class="form-label" for="tname">Tên mẫu</label>
+      <input class="form-control" id="tname" name="name" required placeholder="Mẫu testcase công ty v2"></div>
+    <div class="col-md-4"><label class="form-label" for="tfile">Tệp .xlsx</label>
+      <input class="form-control" type="file" id="tfile" name="file" accept=".xlsx" required></div>
+    <div class="col-md-3"><label class="form-label" for="tsheet">Tên trang (tuỳ chọn)</label>
+      <input class="form-control" id="tsheet" name="sheet_name" placeholder="Testcase"></div>
+    <div class="col-12"><button class="btn btn-primary">Nạp mẫu</button></div>
+  </form>
+</div>
+{% endblock %}

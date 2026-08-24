@@ -1,0 +1,18 @@
+{# Ô chọn model (SRS FR-2.7).
+
+   Nhà cung cấp gắn sẵn luôn dùng <select>: tên model gõ tay rất dễ sai một ký tự và lỗi
+   chỉ lộ ra sau khi đã chờ gọi mô hình. Chỉ M2/M3 trỏ tới điểm cuối nội bộ mà không liệt
+   kê được model mới rơi về ô nhập tay. #}
+{% if use_select %}
+<select class="form-select" name="model" style="max-width:280px" aria-label="Model">
+  {% for m in models %}
+  <option value="{{ m }}" {% if m == selected_model %}selected{% endif %}>{{ m }}</option>
+  {% endfor %}
+</select>
+{% else %}
+<input class="form-control" name="model" style="max-width:280px" list="model-options"
+       placeholder="tên model" value="{{ selected_model or '' }}" aria-label="Model">
+<datalist id="model-options">
+  {% for m in models %}<option value="{{ m }}">{% endfor %}
+</datalist>
+{% endif %}

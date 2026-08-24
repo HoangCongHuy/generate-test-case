@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Mã tài liệu** | SRS-TCGEN-001 |
-| **Phiên bản** | 1.1 |
+| **Phiên bản** | 1.4 |
 | **Ngày lập** | 2026-08-22 |
 | **Ngày cập nhật** | 2026-08-24 |
 | **Trạng thái** | Bản thảo — chờ duyệt |
@@ -71,6 +71,7 @@ cứ nghiệm thu.
 | TL-04 | `vlxp/artifact/yeu-cau-ba-don-vi-ap-dung-program-categories-edit.md` | Tài liệu BA đầu vào, cặp đối chứng với TL-02 |
 | TL-05 | `vlxp/CLAUDE.md` | Quy ước kỹ thuật và các bẫy dữ liệu của VLXP |
 | TL-06 | Mẫu Excel testcase của công ty | **Chưa cung cấp** — xem RR-01 |
+| TL-07 | `app/export/templates/mau-testcase-mac-dinh.xlsx` | Mẫu mặc định cài sẵn; sinh lại bằng `scripts/build_default_template.py` |
 
 ---
 
@@ -146,7 +147,7 @@ nguồn hay cơ sở dữ liệu của VLXP. Nhờ vậy dùng lại được ch
 |---|---|---|
 | GĐ-01 | Mỗi QA/BA tự có API key hợp lệ của ít nhất một nhà cung cấp | Không dùng được sản phẩm |
 | GĐ-02 | Tài liệu nghiệp vụ đầu vào đủ chi tiết để suy ra trường dữ liệu và quy tắc | Chất lượng đầu ra giảm mạnh; hệ thống phải nêu rõ chỗ thiếu thay vì bịa |
-| GĐ-03 | Mẫu Excel testcase của công ty có dòng tiêu đề nhận diện được | Phải cấu hình ánh xạ cột thủ công |
+| GĐ-03 | Mẫu Excel testcase của công ty có dòng tiêu đề nhận diện được | Phải cấu hình ánh xạ cột thủ công. Không chặn phát hành: mẫu mặc định (Phụ lục D) vẫn xuất được |
 | GĐ-04 | Máy chủ nội bộ ra được Internet tới API nhà cung cấp | Chỉ dùng được model nội bộ |
 
 ---
@@ -167,6 +168,8 @@ Quy ước độ ưu tiên: **Bắt buộc** (phải có ở bản 1.0) · **Nê
 | FR-1.6 | Quản trị tạo/khoá/xoá tài khoản, đặt lại mật khẩu | Bắt buộc |
 | FR-1.7 | Tài khoản quản trị đầu tiên tạo bằng lệnh dòng lệnh khi cài đặt | Bắt buộc |
 | FR-1.8 | Mọi trang trừ trang đăng nhập đều yêu cầu đã đăng nhập | Bắt buộc |
+| FR-1.9 | Quản trị đặt lại mật khẩu → người dùng **bị buộc đổi mật khẩu** ở lần đăng nhập kế tiếp, chưa đổi thì không vào được trang nào (UI-11) | Bắt buộc |
+| FR-1.10 | Đăng nhập sai nhiều lần liên tiếp → **khoá tạm** tài khoản trong một khoảng thời gian; thông báo không được tiết lộ sai tên hay sai mật khẩu | Nên có |
 
 ### 3.2. FR-2 — Cấu hình nhà cung cấp mô hình và API key
 
@@ -178,7 +181,8 @@ Quy ước độ ưu tiên: **Bắt buộc** (phải có ở bản 1.0) · **Nê
 | FR-2.4 | API key **không bao giờ** được ghi ra log, không trả về client dạng rõ; giao diện chỉ hiển thị dạng che | Bắt buộc |
 | FR-2.5 | Người dùng chỉ xem/sửa/xoá được key của chính mình; quản trị **cũng không** đọc được key của người khác | Bắt buộc |
 | FR-2.6 | Nút "Kiểm tra kết nối" gọi thử một request tối thiểu, báo thành công/thất bại kèm thông báo lỗi gốc | Bắt buộc |
-| FR-2.7 | Danh sách model lấy động từ nhà cung cấp (nếu API hỗ trợ liệt kê), có bộ nhớ đệm; luôn cho phép **nhập tay** tên model | Bắt buộc |
+| FR-2.7 | Danh sách model lấy động từ nhà cung cấp (nếu API hỗ trợ liệt kê), có bộ nhớ đệm. Với **nhà cung cấp gắn sẵn** (M1), người dùng **chỉ chọn trong danh sách**, không gõ tay: tên model gõ sai một ký tự chỉ lộ ra sau khi đã chờ gọi mô hình. Chỉ M2/M3 trỏ tới điểm cuối nội bộ mà không liệt kê được model mới cho nhập tay | Bắt buộc |
+| FR-2.14 | Mỗi hồ sơ mô hình có **danh sách model** lưu trong CSDL, quản trị sửa được trên UI-09; dùng làm nguồn cho ô chọn khi không gọi được API liệt kê. Là dữ liệu, không phải mã (RB-06) | Bắt buộc |
 | FR-2.8 | Mỗi model có thuộc tính hỗ trợ ảnh hay không; giao diện ẩn/khoá phần đính ảnh khi model đang chọn không hỗ trợ | Bắt buộc |
 | FR-2.9 | Người dùng đặt một bộ kết nối làm mặc định | Nên có |
 | FR-2.10 | Hiển thị số token đã dùng và chi phí ước tính của lần sinh gần nhất (nếu nhà cung cấp trả về) | Nên có |
@@ -196,10 +200,13 @@ vì hệ thống không đọc mã nguồn.
 |---|---|---|
 | FR-3.1 | Quản trị tạo/sửa/xoá/nhân bản Bộ ngữ cảnh; nội dung soạn bằng markdown | Bắt buộc |
 | FR-3.2 | Hệ thống cài đặt sẵn Bộ ngữ cảnh **VLXP** (nội dung tại Phụ lục C) | Bắt buộc |
-| FR-3.3 | Khi sinh, người dùng chọn một Bộ ngữ cảnh từ danh sách | Bắt buộc |
-| FR-3.4 | Bộ ngữ cảnh có phiên bản; lần sinh lưu lại phiên bản đã dùng để truy vết | Nên có |
+| FR-3.3 | Khi sinh, người dùng chọn **một hoặc nhiều** Bộ ngữ cảnh. Tri thức được ghép theo **đúng thứ tự trong danh sách**, mỗi bộ thành một khối có tiêu đề riêng để mô hình phân biệt được nguồn | Bắt buộc |
+| FR-3.9 | Lần sinh lưu lại **toàn bộ** phiên bản ngữ cảnh đã dùng kèm thứ tự ghép; màn kết quả hiển thị danh sách đó để truy vết | Bắt buộc |
+| FR-3.4 | Bộ ngữ cảnh **lưu theo phiên bản, chỉ thêm không ghi đè**; mỗi lần sinh ghi lại đúng phiên bản đã dùng, và xem lại/khôi phục được phiên bản cũ. Phiên bản đã dùng để sinh thì không xoá được | Bắt buộc |
 | FR-3.5 | Người dùng bổ sung "ghi chú riêng cho lần sinh này", ghép thêm vào ngữ cảnh mà không sửa bộ gốc | Nên có |
-| FR-3.6 | Quản trị sửa được **Taxonomy** (bộ luật liệt kê case, Phụ lục B) như một tài liệu markdown | Bắt buộc |
+| FR-3.6 | Quản trị sửa được **Taxonomy** (bộ luật liệt kê case, Phụ lục B) như một tài liệu markdown, **có phiên bản** giống Bộ ngữ cảnh | Bắt buộc |
+| FR-3.7 | Taxonomy là **dữ liệu trong cơ sở dữ liệu**, không phải file trong mã nguồn: sửa xong có hiệu lực ngay, không cần triển khai lại (NFR-M3). File trong repo chỉ là giá trị hạt giống lần cài đầu | Bắt buộc |
+| FR-3.8 | Mỗi lần sinh ghi lại **phiên bản Taxonomy** đã dùng — điều kiện để so sánh chất lượng đầu ra giữa các bản luật (giai đoạn 2, §8) | Bắt buộc |
 
 ### 3.4. FR-4 — Nạp tài liệu đầu vào
 
@@ -255,11 +262,14 @@ vì hệ thống không đọc mã nguồn.
 | FR-7.3 | Tự dò dòng tiêu đề của mẫu và ánh xạ **tên cột → chỉ số cột**, chuẩn hoá bỏ dấu/khoảng trắng/chữ hoa | Bắt buộc |
 | FR-7.4 | Cột trong mẫu không ánh xạ được → để trống và **cảnh báo tên cột đó** để quản trị bổ sung bí danh | Bắt buộc |
 | FR-7.5 | Quản trị cấu hình được bảng **bí danh cột** (ví dụ "Điều kiện tiên quyết" = "Tiền điều kiện") | Bắt buộc |
-| FR-7.6 | Chưa có mẫu → dùng bộ cột chuẩn: STT, Mã TC, Nhóm chức năng, Mô tả, Tiền điều kiện, Các bước thực hiện, Dữ liệu, Kết quả mong đợi, Loại, Độ ưu tiên, Kết quả thực tế, Trạng thái | Bắt buộc |
+| FR-7.6 | Quản trị chưa nạp mẫu công ty → hệ thống dùng **mẫu mặc định cài sẵn** (file `.xlsx` thật, đặc tả ở Phụ lục D) với bộ 12 cột chuẩn: STT, Mã TC, Nhóm chức năng, Mô tả, Tiền điều kiện, Các bước thực hiện, Dữ liệu, Kết quả mong đợi, Loại, Độ ưu tiên, Kết quả thực tế, Trạng thái. **Không có nhánh xuất riêng cho trường hợp không có mẫu** — mẫu mặc định đi qua đúng đường xuất của mẫu công ty (FR-7.2, FR-7.3) | Bắt buộc |
 | FR-7.7 | Ô nhiều dòng (các bước) phải xuống dòng trong ô, bật ngắt dòng tự động | Bắt buộc |
 | FR-7.8 | Tên file: `Testcase_<màn hình>_<ticket>_<yyyymmdd>.xlsx` | Bắt buộc |
 | FR-7.9 | Xuất kèm bản `.md` chi tiết (tiền điều kiện, ghi chú, bảng tra lỗi — phần không nhét vừa ô Excel) | Nên có |
 | FR-7.10 | Hỗ trợ nhiều mẫu Excel, người dùng chọn mẫu khi xuất | Có thì tốt |
+| FR-7.11 | Mẫu mặc định **không xoá và không sửa đè được** trên giao diện; muốn đổi thì nhân bản ra một mẫu mới rồi đặt bản sao làm mặc định. Nạp mẫu công ty là **thêm** một mẫu, không phải thay thế mẫu mặc định | Bắt buộc |
+| FR-7.12 | Giá trị nội bộ được đổi sang nhãn tiếng Việt khi ghi ra Excel theo bảng quy ước ở Phụ lục D (`normal`→Bình thường, `abnormal`→Bất thường, `boundary`→Biên); cột Trạng thái để mặc định *Chưa chạy* | Bắt buộc |
+| FR-7.13 | Mẫu có thể chứa **biến trong khối tiêu đề** (`{{screen_name}}`, `{{ticket}}`, `{{author}}`, `{{created_at}}`, `{{total_cases}}`); hệ thống chỉ **thay biến**, ô nào không có biến thì giữ nguyên | Nên có |
 
 ### 3.8. FR-8 — Lịch sử
 
@@ -270,8 +280,9 @@ vì hệ thống không đọc mã nguồn.
 | FR-8.3 | Mở lại một lần sinh cũ để xem, sửa tiếp và xuất lại | Bắt buộc |
 | FR-8.4 | Xoá một bản ghi lịch sử của mình | Bắt buộc |
 | FR-8.5 | Lưu **nội dung tài liệu đầu vào** kèm bản ghi để tái lập được | Nên có |
-| FR-8.6 | Chia sẻ một lần sinh cho người dùng khác trong hệ thống (chỉ đọc) | Có thì tốt |
-| FR-8.7 | Không lưu file tài liệu/ảnh gốc quá 30 ngày | Nên có |
+| FR-8.6 | Chia sẻ một lần sinh cho người dùng khác trong hệ thống (chỉ đọc). Người được chia sẻ xem trên **cùng màn kết quả ở chế độ chỉ đọc** (UI-03b), tải được Excel, không sửa được gì | Có thì tốt |
+| FR-8.7 | File tài liệu/ảnh gốc có **hạn giữ 30 ngày**; quá hạn thì xoá file trên đĩa nhưng **giữ lại bản ghi** tên file, kích thước và mã băm để lịch sử còn biết đã từng đính kèm gì | Nên có |
+| FR-8.8 | Lần sinh treo ở trạng thái *đang chạy* quá 30 phút được đánh dấu **thất bại** — tránh bản ghi kẹt vĩnh viễn khi tiến trình bị giết giữa chừng | Nên có |
 
 ### 3.9. FR-9 — Quản trị hệ thống
 
@@ -282,6 +293,7 @@ vì hệ thống không đọc mã nguồn.
 | FR-9.3 | Màn nạp/thay/xoá mẫu Excel và cấu hình bí danh cột (xem FR-7.5) | Bắt buộc |
 | FR-9.4 | Nhật ký hoạt động: ai sinh gì, lúc nào, model nào, thành công/thất bại — **không kèm nội dung tài liệu, không kèm key** | Nên có |
 | FR-9.5 | Thống kê số lần sinh theo người dùng và theo tháng | Có thì tốt |
+| FR-9.6 | Quản trị sửa **danh sách miền cho phép** ngay trên giao diện (UI-10), có hiệu lực mà **không cần khởi động lại** ứng dụng | Bắt buộc |
 
 ### 3.10. FR-10 — Mô hình tuỳ chỉnh do người dùng khai báo
 
@@ -307,7 +319,7 @@ Ba mức tuỳ biến, tăng dần; người dùng chọn mức thấp nhất đ
 | FR-10.7 | Nút **Kiểm tra kết nối** cho hồ sơ tuỳ chỉnh hiển thị đủ thông tin để người dùng tự sửa cấu hình: mã HTTP, thời gian phản hồi, thân phản hồi rút gọn, và **giá trị trích được** theo đường dẫn JSON đã khai | Bắt buộc |
 | FR-10.8 | Hồ sơ có hai phạm vi: **cá nhân** (chỉ chủ sở hữu thấy) và **dùng chung** (quản trị tạo, mọi người chọn được; key vẫn do từng người nhập, hoặc để trống nếu điểm cuối nội bộ không cần) | Bắt buộc |
 | FR-10.9 | Hồ sơ tuỳ chỉnh đi qua **cùng một lớp trừu tượng** với nhà cung cấp gắn sẵn: chọn ở màn sinh testcase y hệt model thường; lịch sử ghi lại tên hồ sơ và tên model đã dùng | Bắt buộc |
-| FR-10.10 | URL của hồ sơ chỉ được trỏ tới miền/dải IP trong **danh sách cho phép** do quản trị cấu hình; chặn mặc định địa chỉ loopback và điểm cuối metadata của máy ảo đám mây | Bắt buộc |
+| FR-10.10 | URL của hồ sơ chỉ được trỏ tới miền/dải IP trong **danh sách cho phép** do quản trị cấu hình (FR-9.6 — nguồn sự thật là dữ liệu trong CSDL, biến môi trường chỉ là giá trị hạt giống lần cài đầu); chặn mặc định địa chỉ loopback và điểm cuối metadata của máy ảo đám mây | Bắt buộc |
 | FR-10.11 | Nhân bản một hồ sơ có sẵn để sửa; **xuất/nhập hồ sơ dạng JSON** (không kèm API key) để chia sẻ giữa các thành viên | Nên có |
 | FR-10.12 | Khi hồ sơ gọi lỗi, hiển thị nguyên văn thông báo lỗi của điểm cuối — không nuốt lỗi, không thay bằng thông báo chung chung | Bắt buộc |
 
@@ -356,7 +368,7 @@ Ba mức tuỳ biến, tăng dần; người dùng chọn mức thấp nhất đ
 |---|---|
 | NFR-M1 | Thêm một nhà cung cấp mô hình mới chỉ cần thêm một lớp hiện thực giao diện `LLMProvider`, không sửa phần sinh case hay phần xuất Excel |
 | NFR-M2 | Đổi mẫu Excel không cần sửa mã nguồn |
-| NFR-M3 | Sửa bộ luật liệt kê case không cần triển khai lại (là dữ liệu, không phải mã) |
+| NFR-M3 | Sửa bộ luật liệt kê case và danh sách miền cho phép không cần triển khai lại — cả hai là **dữ liệu trong CSDL**, không phải mã nguồn hay biến môi trường (FR-3.7, FR-9.6) |
 | NFR-M4 | Dùng cho dự án khác chỉ cần tạo Bộ ngữ cảnh mới |
 | NFR-M5 | Có kiểm thử tự động cho: bộ chuyển đổi tài liệu, ánh xạ cột Excel, kiểm tra lược đồ JSON |
 
@@ -365,40 +377,55 @@ Ba mức tuỳ biến, tăng dần; người dùng chọn mức thấp nhất đ
 | Mã | Yêu cầu |
 |---|---|
 | NFR-O1 | Triển khai bằng `docker compose up -d` với 2 dịch vụ: ứng dụng và PostgreSQL |
-| NFR-O2 | Cấu hình qua biến môi trường: `DATABASE_URL`, `SECRET_KEY`, `ENCRYPTION_KEY`, `STORAGE_PATH` |
+| NFR-O2 | Cấu hình qua biến môi trường: `DATABASE_URL`, `SECRET_KEY`, `ENCRYPTION_KEY`, `UPLOAD_DIR`, `TEMPLATE_DIR`, `ALLOWED_MODEL_HOSTS`. Riêng `ALLOWED_MODEL_HOSTS` chỉ là **giá trị hạt giống lần cài đầu**; sau đó quản trị sửa trên UI-10 (FR-9.6) |
 | NFR-O3 | Có endpoint kiểm tra sức khoẻ `/healthz` |
 | NFR-O4 | Có hướng dẫn sao lưu và phục hồi cơ sở dữ liệu |
 | NFR-O5 | Ứng dụng chạy được sau khi máy chủ khởi động lại mà không cần thao tác tay |
+| NFR-O6 | Có lệnh dọn dữ liệu chạy định kỳ, **chạy lại nhiều lần không hỏng**: xoá file quá hạn (FR-8.7), dọn nhật ký quá hạn, đánh dấu lần sinh treo (FR-8.8) |
 
 ---
 
 ## 5. Mô hình dữ liệu
 
+> Mục này mô tả dữ liệu ở **mức nghiệp vụ**: có bảng nào, giữ thông tin gì. Định nghĩa vật lý đầy
+> đủ — kiểu cột, giá trị mặc định, ràng buộc, chỉ mục, chính sách xoá, vòng đời dữ liệu — nằm ở
+> `docs/DATABASE.md` (DB-TCGEN-001). Hai bên lệch nhau thì mục này thắng về **phạm vi**, DB-TCGEN-001
+> thắng về **hình dạng cột**.
+
 ```
-user ──1:n──▶ api_credential          (thông tin kết nối model, key mã hoá)
+user ──1:n──▶ api_credential ──n:1──▶ provider_profile
+  │                                      (gắn sẵn / tương thích OpenAI / tuỳ chỉnh)
   │
-  └──1:n──▶ generation ──1:n──▶ generation_case
-                  │
-                  └──n:1──▶ context_preset (bản ngữ cảnh đã dùng)
+  ├──1:n──▶ generation ──1:n──▶ generation_case
+  │              │
+  │              ├──1:n──▶ uploaded_file      (file gốc, có hạn giữ 30 ngày)
+  │              ├──1:n──▶ generation_share   (chia sẻ chỉ đọc)
+  │              ├──1:n──▶ generation_context ──n:1──▶ context_preset_version
+  │              │                                        └──n:1──▶ context_preset
+  │              └──n:1──▶ taxonomy_version
+  │
+  └──1:n──▶ audit_log      (nhật ký thao tác)
 
-provider_profile (hồ sơ mô hình: gắn sẵn / tương thích OpenAI / tuỳ chỉnh)
-     ▲
-     └── api_credential.provider_profile_id
-
-excel_template   (mẫu Excel + bảng bí danh cột)
-audit_log        (nhật ký thao tác)
+allowed_model_host  (miền/dải IP mà hồ sơ mô hình được phép gọi tới)
+excel_template      (mẫu Excel + bí danh cột; 1 bản is_builtin = mẫu mặc định)
 ```
 
 | Bảng | Cột chính | Ghi chú |
 |---|---|---|
-| `user` | id, username, password_hash, full_name, is_admin, is_active, created_at | |
+| `user` | id, username, password_hash, full_name, is_admin, is_active, must_change_password, failed_login_count, locked_until, last_login_at, created_at | `must_change_password`, `failed_login_count`, `locked_until` phục vụ FR-1.9 và FR-1.10 |
 | `api_credential` | id, user_id, provider_profile_id, label, base_url, api_key_encrypted, is_default | `base_url` và `api_key_encrypted` được phép rỗng khi điểm cuối nội bộ không cần xác thực |
-| `provider_profile` | id, owner_user_id, name, kind, endpoint_url, http_method, headers_json, auth_mode, payload_template, response_path, usage_path_json, image_format, supports_vision, supports_json_schema, timeout_s, verify_tls, created_at | `kind` ∈ builtin / openai_compatible / custom · `owner_user_id` = NULL nghĩa là hồ sơ dùng chung do quản trị tạo |
-| `context_preset` | id, name, description, content_md, version, updated_by, updated_at | Bản VLXP cài sẵn |
-| `generation` | id, user_id, screen_name, ticket, provider, model, context_preset_id, status, input_text, input_files_json, token_in, token_out, created_at | `status` ∈ pending / running / done / failed |
-| `generation_case` | id, generation_id, seq, case_code, group_code, title, precondition, steps, data, expected, case_type, priority, is_edited | `case_type` ∈ normal / abnormal / boundary; `priority` ∈ Cao / Trung bình / Thấp |
-| `excel_template` | id, name, file_path, header_row, column_alias_json, is_default | |
-| `audit_log` | id, user_id, action, target, result, created_at | Không chứa nội dung tài liệu và không chứa key |
+| `provider_profile` | id, owner_user_id, name, kind, endpoint_url, http_method, headers_json, auth_mode, payload_template, response_path, usage_path_json, image_format, supports_vision, supports_json_schema, default_model, models_json, timeout_s, verify_tls, created_at | `kind` ∈ builtin / openai_compatible / custom · `owner_user_id` = NULL nghĩa là hồ sơ dùng chung do quản trị tạo |
+| `context_preset` | id, name, description, is_active, is_seeded, created_by, created_at | Bản VLXP cài sẵn. **Nội dung markdown không nằm ở đây** mà ở bảng phiên bản |
+| `context_preset_version` | id, context_preset_id, version_no, content_md, change_note, is_current, created_by, created_at | **Chỉ thêm, không sửa** (FR-3.4). Sửa bộ ngữ cảnh = chèn phiên bản mới |
+| `taxonomy_version` | id, version_no, content_md, change_note, is_current, created_by, created_at | Bộ luật A–H (Phụ lục B) nằm ở CSDL chứ không ở mã nguồn (FR-3.7) |
+| `allowed_model_host` | id, pattern, kind, note, is_active, created_by, created_at | `kind` ∈ domain / cidr. Nguồn sự thật lúc chạy cho FR-9.6 và NFR-S9 |
+| `generation` | id, user_id, screen_name, ticket, status, context_preset_version_id, taxonomy_version_id, extra_note, provider_profile_id, api_credential_id, provider_snapshot, model, input_text, is_summarized, original_caseset_json, general_preconditions, skipped_groups, error_messages, token_in, token_out, duration_ms, error_class, error_message, created_at | `status` ∈ pending / running / done / failed / cancelled. `provider_snapshot` chụp lại tên hồ sơ + model lúc sinh để lịch sử không hỏng khi hồ sơ bị xoá. Bốn cột `original_caseset_json`, `general_preconditions`, `skipped_groups`, `error_messages` là chỗ ở của các phần tương ứng trong lược đồ `CaseSet` (Phụ lục A) |
+| `generation_case` | id, generation_id, seq, case_code, group_code, group_name, title, precondition, steps, data, expected, case_type, priority, is_edited, is_user_added | `case_type` ∈ normal / abnormal / boundary; `priority` ∈ Cao / Trung bình / Thấp. `steps` là **mảng chuỗi**, mỗi phần tử một bước |
+| `uploaded_file` | id, generation_id, kind, original_name, stored_path, mime, size_bytes, sha256, expires_at, purged_at, created_at | Hạn giữ 30 ngày (FR-8.7); xoá file trên đĩa nhưng giữ bản ghi |
+| `generation_share` | id, generation_id, shared_with_user_id, created_by, created_at | Chia sẻ chỉ đọc (FR-8.6). Có dòng = xem được, không có dòng = không |
+| `generation_context` | id, generation_id, context_preset_version_id, seq | Bộ ngữ cảnh dùng cho một lần sinh (FR-3.3). Bảng nối chứ không phải cột mảng: cần khoá ngoại RESTRICT tới phiên bản ngữ cảnh, và cần `seq` vì **thứ tự ghép đổi thì prompt đổi** |
+| `excel_template` | id, name, file_path, sheet_name, header_row, column_alias_json, is_default, is_builtin | `is_builtin = true` cho mẫu mặc định: không xoá, không sửa đè (FR-7.11). `sheet_name` chỉ rõ trang chứa lưới case khi mẫu có nhiều trang |
+| `audit_log` | id, user_id, username_snapshot, action, target_type, target_id, result, ip, request_id, detail, created_at | Không chứa nội dung tài liệu và không chứa key. `username_snapshot` để nhật ký đọc được cả sau khi tài khoản bị xoá |
 
 ---
 
@@ -406,18 +433,27 @@ audit_log        (nhật ký thao tác)
 
 ### 6.1. Danh sách màn hình
 
+> Đặc tả đầy đủ từng màn — phác thảo bố cục, đường dẫn, quyền truy cập, mảnh HTMX kèm theo, trạng
+> thái rỗng và trạng thái lỗi — nằm ở `docs/UI.md` (UI-TCGEN-001).
+
 | Mã | Màn hình | Vai trò | Nội dung chính |
 |---|---|---|---|
 | UI-01 | Đăng nhập | Tất cả | Tên đăng nhập, mật khẩu |
-| UI-02 | Sinh testcase | QA/BA | Chọn bộ ngữ cảnh, chọn model, nhập tên màn hình + ticket, dán text/upload file/đính ảnh, nút Sinh |
+| UI-02 | Sinh testcase | QA/BA | Chọn **nhiều** bộ ngữ cảnh (ô đánh dấu), chọn model (ô chọn), nhập tên màn hình + ticket, dán text/upload file/đính ảnh, nút Sinh |
 | UI-03 | Kết quả (lưới) | QA/BA | Bảng case gom nhóm A–H, sửa/thêm/xoá, cảnh báo nhóm thiếu, nút Tải Excel |
+| UI-03b | Kết quả — chế độ chỉ đọc | QA/BA | **Chế độ của UI-03**, không phải màn riêng: người được chia sẻ xem và tải Excel, mọi nút sửa bị ẩn (FR-8.6) |
 | UI-04 | Lịch sử | QA/BA | Danh sách lần sinh, tìm kiếm, mở lại |
 | UI-05 | Cài đặt của tôi | QA/BA | Quản lý API key, kiểm tra kết nối, đổi mật khẩu |
 | UI-06 | Quản trị — Người dùng | Quản trị | Tạo/khoá/đặt lại mật khẩu |
 | UI-07 | Quản trị — Bộ ngữ cảnh | Quản trị | Soạn thảo markdown, xem phiên bản |
 | UI-08 | Quản trị — Mẫu Excel | Quản trị | Nạp mẫu, xem cột nhận diện được, cấu hình bí danh cột |
 | UI-09 | Hồ sơ mô hình | QA/BA + Quản trị | Tạo/sửa/nhân bản hồ sơ tuỳ chỉnh: URL, header, mẫu payload, đường dẫn kết quả, cờ khả năng, kiểm tra kết nối |
-| UI-10 | Quản trị — Miền cho phép | Quản trị | Khai báo miền/dải IP mà hồ sơ mô hình được phép gọi tới |
+| UI-10 | Quản trị — Miền cho phép | Quản trị | Khai báo miền/dải IP mà hồ sơ mô hình được phép gọi tới (FR-9.6) |
+| UI-11 | Đổi mật khẩu bắt buộc | Đã đăng nhập | Chặn mọi đường dẫn khác cho tới khi đổi xong mật khẩu tạm (FR-1.9) |
+| UI-12 | Quản trị — Taxonomy | Quản trị | Soạn bộ luật A–H bằng markdown, xem và khôi phục phiên bản (FR-3.6, FR-3.7) |
+| UI-13 | Quản trị — Nhật ký thao tác | Quản trị | Lọc theo thời gian/người dùng/thao tác; tô đậm tín hiệu an ninh (FR-9.4) |
+| UI-14 | Trang lỗi (403/404/500) | Tất cả | Thông báo tiếng Việt kèm **mã tra cứu request** để QA đọc cho dev |
+| UI-15 | Quản trị — Thống kê | Quản trị | Số lần sinh theo người dùng và theo tháng (FR-9.5) |
 
 ### 6.2. Phác thảo màn hình sinh testcase (UI-02)
 
@@ -453,6 +489,11 @@ audit_log        (nhật ký thao tác)
 | GET/POST/DELETE | `/api/credentials` | Quản lý thông tin kết nối của chính mình |
 | POST | `/api/credentials/{id}/test` | Kiểm tra kết nối |
 | GET | `/api/models?credential_id=` | Danh sách model của một kết nối |
+| POST | `/generations/{id}/reorder` | Đổi thứ tự case, đánh lại mã theo nhóm |
+| GET | `/generations/{id}/status` | Mảnh trạng thái, giao diện hỏi lại mỗi 2 giây |
+| GET/POST/DELETE | `/profiles` | Quản lý hồ sơ mô hình |
+| POST | `/profiles/{id}/test` | Kiểm tra kết nối hồ sơ tuỳ chỉnh |
+| GET/POST/DELETE | `/admin/hosts` | Danh sách miền cho phép (FR-9.6) |
 | GET | `/healthz` | Kiểm tra sức khoẻ |
 
 ### 6.4. Giao diện với hệ thống ngoài
@@ -492,12 +533,17 @@ Không đạt AC-Q1..Q3 thì **sửa Taxonomy hoặc Bộ ngữ cảnh**, không
 | AC-F1 | Cùng một tài liệu chạy qua cả 4 loại nhà cung cấp đều trả JSON đúng lược đồ, không nhánh nào vỡ |
 | AC-F2 | Sửa ô / xoá case / thêm case / đổi ưu tiên → file Excel xuất ra phản ánh đúng bản đã sửa |
 | AC-F3 | Với mẫu Excel công ty: mở file thấy còn nguyên gộp ô, màu, logo; dữ liệu đúng cột; ngắt dòng đúng |
-| AC-F4 | Không có mẫu: xuất đủ 12 cột chuẩn |
+| AC-F4 | Chưa nạp mẫu công ty: file xuất ra dựng từ mẫu mặc định, đủ 12 cột chuẩn, mở bằng Excel không cảnh báo sửa lỗi; giữ ngắt dòng trong ô, ô chọn ở ba cột Loại/Độ ưu tiên/Trạng thái còn hoạt động, và không còn dòng định dạng thừa sau case cuối |
 | AC-F5 | Upload `.docx` có bảng → nội dung bảng xuất hiện trong ngữ cảnh gửi cho model |
 | AC-F6 | Ảnh đính kèm được model có thị giác đọc; model không hỗ trợ thì giao diện chặn từ đầu |
 | AC-F7 | Mở lại một lần sinh cũ từ Lịch sử, sửa tiếp và xuất lại thành công |
 | AC-F8 | Khai báo một hồ sơ tuỳ chỉnh trỏ tới model nội bộ (ví dụ Ollama trên máy chủ nội bộ) và sinh được testcase đầy đủ mà **không sửa một dòng mã nào** |
 | AC-F9 | Hồ sơ tuỳ chỉnh không hỗ trợ ép JSON theo lược đồ vẫn cho ra kết quả đúng lược đồ nhờ cơ chế dự phòng ở FR-10.6 |
+| AC-F10 | Sửa Bộ ngữ cảnh và sửa Taxonomy đều tạo phiên bản mới; mở một lần sinh cũ vẫn đọc đúng phiên bản đã dùng lúc đó, không bị nội dung mới đè lên |
+| AC-F11 | Thêm một miền vào danh sách cho phép trên UI-10 rồi tạo hồ sơ trỏ tới miền đó — thành công **mà không khởi động lại** ứng dụng |
+| AC-F12 | Quản trị đặt lại mật khẩu cho một tài khoản; tài khoản đó đăng nhập vào bị chặn ở màn đổi mật khẩu, mở thẳng URL khác cũng bị đưa về đúng màn đó |
+| AC-F13 | Chọn hai bộ ngữ cảnh rồi sinh: prompt chứa đủ hai khối theo đúng thứ tự đã chọn, và màn kết quả hiện đủ hai bộ kèm số phiên bản |
+| AC-F14 | Với nhà cung cấp gắn sẵn, ô model là ô chọn — không nhập được tên tự do; ngắt mạng ra Internet thì ô chọn vẫn có giá trị lấy từ danh sách trong CSDL |
 
 ### 7.3. Tiêu chí bảo mật
 
@@ -507,6 +553,8 @@ Không đạt AC-Q1..Q3 thì **sửa Taxonomy hoặc Bộ ngữ cảnh**, không
 | AC-S2 | Đọc trực tiếp bảng `api_credential` thấy key ở dạng mã hoá |
 | AC-S3 | Đăng nhập bằng tài khoản A không mở được lịch sử và không đọc được key của tài khoản B (thử gọi thẳng API) |
 | AC-S4 | Tạo hồ sơ tuỳ chỉnh trỏ tới `http://127.0.0.1` hoặc `http://169.254.169.254` → bị từ chối kèm lý do rõ ràng |
+| AC-S5 | Xoá một tài khoản đã từng sinh testcase → bị chặn kèm gợi ý khoá tài khoản; lịch sử và nhật ký của tài khoản đó vẫn đọc được |
+| AC-S6 | Sau 30 ngày, file gốc của một lần sinh không còn trên đĩa, nhưng lịch sử vẫn hiện đúng tên file đã đính kèm |
 
 ---
 
@@ -518,10 +566,10 @@ Không đạt AC-Q1..Q3 thì **sửa Taxonomy hoặc Bộ ngữ cảnh**, không
 | **2** | **Tinh chỉnh chất lượng**: lặp trên cặp đối chứng TL-04 → TL-02 cho tới khi đạt AC-Q1..Q5 | Bộ Taxonomy + Bộ ngữ cảnh VLXP đạt chuẩn |
 | **3** | Đa nhà cung cấp: OpenAI, Gemini, OpenAI-compatible + chọn model + kiểm tra kết nối | AC-F1 |
 | **3b** | Hồ sơ mô hình tuỳ chỉnh (M3): mẫu payload, đường dẫn kết quả, cờ khả năng, chế độ ép JSON dự phòng, danh sách miền cho phép | AC-F8, AC-F9, AC-S4 |
-| **4** | Đăng nhập, phân quyền, lịch sử, PostgreSQL, mã hoá key | AC-S1..S3, FR-8 |
+| **4** | Đăng nhập, phân quyền (gồm FR-1.9, FR-1.10), lịch sử, chia sẻ, PostgreSQL, mã hoá key, nhật ký thao tác | AC-S1..S3, AC-S5, AC-F12, FR-8 |
 | **5** | Upload file và ảnh, xử lý tài liệu dài | AC-F5, AC-F6 |
-| **6** | Mẫu Excel công ty, ánh xạ cột, màn quản trị bộ ngữ cảnh | AC-F3 |
-| **7** | Docker Compose, triển khai nội bộ, hướng dẫn sử dụng cho QA | NFR-O1..O5 |
+| **6** | Mẫu Excel công ty, ánh xạ cột, màn quản trị bộ ngữ cảnh và Taxonomy có phiên bản, màn miền cho phép | AC-F3, AC-F10, AC-F11 |
+| **7** | Docker Compose, triển khai nội bộ, lệnh dọn dữ liệu định kỳ, hướng dẫn sử dụng cho QA | NFR-O1..O6, AC-S6 |
 
 Giai đoạn 2 là giai đoạn tốn thời gian nhất và quyết định giá trị sản phẩm — không rút ngắn để
 chạy sang giai đoạn 3.
@@ -532,7 +580,7 @@ chạy sang giai đoạn 3.
 
 | Mã | Rủi ro | Ảnh hưởng | Giảm thiểu |
 |---|---|---|---|
-| RR-01 | **Chưa có mẫu Excel công ty** | Không xuất đúng biểu mẫu nộp | Làm bộ cột chuẩn trước; phần ánh xạ cột tách riêng, thay mẫu không sửa mã |
+| RR-01 | **Chưa có mẫu Excel công ty** | Không xuất đúng biểu mẫu nộp | Mẫu mặc định (Phụ lục D) nộp được ngay; phần ánh xạ cột tách riêng, thay mẫu không sửa mã. Vì mẫu mặc định chạy đúng đường xuất của mẫu công ty, ngày có TL-06 chỉ là nạp file lên |
 | RR-02 | Tài liệu BA quá sơ sài → case chung chung | Đầu ra không dùng được | Bắt hệ thống nêu rõ chỗ thiếu (FR-5.6); Bộ ngữ cảnh bù phần quy tắc chung |
 | RR-03 | Chất lượng khác nhau giữa các model | QA mất niềm tin | Ghi rõ model đã dùng trong lịch sử; khuyến nghị model mặc định sau giai đoạn 2 |
 | RR-04 | Mỗi người tự trả phí API | Người không có key thì không dùng được | Xác nhận nguồn cấp key trước khi triển khai rộng |
@@ -593,9 +641,12 @@ che đi.
 
 ### 10.4. Xuất Excel
 
-**openpyxl** — nạp chính file mẫu của công ty rồi ghi dữ liệu vào, nhờ vậy giữ nguyên gộp ô, màu,
-logo, độ rộng cột. Hạn chế đã biết: openpyxl không giữ được biểu đồ và một số đối tượng vẽ phức
-tạp — nếu mẫu có, phải kiểm tra lại ở giai đoạn 6.
+**openpyxl** — nạp chính file mẫu rồi ghi dữ liệu vào, nhờ vậy giữ nguyên gộp ô, màu, logo, độ
+rộng cột. Mẫu mặc định cũng là một file `.xlsx` do openpyxl dựng sẵn (`scripts/build_default_template.py`)
+nên chỉ có **một** đường xuất, dùng chung cho cả hai trường hợp.
+
+Hạn chế đã biết: openpyxl không giữ được biểu đồ và một số đối tượng vẽ phức tạp — nếu mẫu công ty
+có, phải kiểm tra lại ở giai đoạn 6.
 
 ### 10.5. Phía giao diện
 
@@ -725,9 +776,107 @@ Trích và biên tập từ TL-01 và TL-05. Đây là phần bù cho việc h�
 
 ---
 
-## Phụ lục D — Lịch sử sửa đổi
+## Phụ lục D — Mẫu Excel mặc định
+
+Áp dụng khi quản trị chưa nạp mẫu của công ty (FR-7.6). File cài sẵn:
+`app/export/templates/mau-testcase-mac-dinh.xlsx`.
+
+Đặt trong `app/` chứ không phải `storage/` vì `storage/` là volume dữ liệu người dùng, không đóng
+gói vào image; mẫu mặc định phải đi theo image để bản cài mới nào cũng xuất được ngay.
+
+**Mẫu là dữ liệu, không phải mã.** Không sửa tay file `.xlsx` — sửa `scripts/build_default_template.py`
+rồi sinh lại và commit cả hai. Sửa tay biến mẫu thành khối nhị phân không xem lại được lịch sử.
+
+### E.1. Cấu trúc file
+
+| Trang | Trạng thái | Nội dung |
+|---|---|---|
+| `Testcase` | hiện | Lưới case — trang dữ liệu chính, `sheet_name` trỏ tới đây |
+| `Thông tin chung` | hiện | Tiền điều kiện chung (FR-5.7), bảng tra thông báo lỗi (FR-5.8), nhóm bị bỏ qua kèm lý do (FR-5.4) |
+| `Hướng dẫn` | hiện | Chú giải cho người nhận file: nhóm A–H, loại case, trạng thái thực thi |
+| `DanhMuc` | ẩn | Nguồn dữ liệu cho ô chọn. Sửa ở đây là đổi được danh sách mà không phải sửa mã |
+
+### E.2. Trang `Testcase`
+
+| Dòng | Nội dung |
+|---|---|
+| 1 | Tiêu đề `DANH SÁCH TESTCASE`, gộp A1:L1 |
+| 2 | `Màn hình / chức năng: {{screen_name}}` · `Mã ticket: {{ticket}}` |
+| 3 | `Người tạo: {{author}}` · `Ngày tạo: {{created_at}}` |
+| 4 | Dòng đệm, cố ý để trống |
+| **5** | **Dòng tiêu đề cột** — giá trị hạt giống của `excel_template.header_row`; hệ thống vẫn tự dò lại theo FR-7.3 |
+| 6+ | Vùng dữ liệu. 200 dòng đầu đã định dạng sẵn (khung, ngắt dòng, canh trên) |
+
+Định dạng đi kèm: cố định dòng 1–5 và hai cột đầu (`freeze_panes = C6`); bộ lọc trên dòng tiêu đề;
+in ngang khổ A4, ép vừa một trang bề ngang, **lặp lại dòng tiêu đề ở mọi trang in**.
+
+### E.3. Mười hai cột chuẩn
+
+| # | Tiêu đề cột | Rộng | Nguồn từ `CaseSet` (Phụ lục A) |
+|---|---|---|---|
+| 1 | STT | 6 | Số thứ tự trong cả bộ, đánh lại lúc xuất |
+| 2 | Mã TC | 13 | `case.code` |
+| 3 | Nhóm chức năng | 22 | `"{group} — {group_name}"` |
+| 4 | Mô tả | 34 | `case.title` |
+| 5 | Tiền điều kiện | 28 | `case.precondition` |
+| 6 | Các bước thực hiện | 42 | `case.steps` — đánh số `1.`, `2.`… nối bằng ký tự xuống dòng |
+| 7 | Dữ liệu | 26 | `case.data` |
+| 8 | Kết quả mong đợi | 40 | `case.expected` |
+| 9 | Loại | 14 | `case.case_type` đổi sang nhãn tiếng Việt (E.4) |
+| 10 | Độ ưu tiên | 13 | `case.priority` |
+| 11 | Kết quả thực tế | 26 | **Để trống** — QA điền khi chạy |
+| 12 | Trạng thái | 14 | Mặc định `Chưa chạy` |
+
+Hai cột cuối cố ý để trống: file xuất ra là **phiếu để chạy kiểm thử**, không phải báo cáo kết quả.
+
+### E.4. Quy ước nhãn tiếng Việt (FR-7.12)
+
+| Trường | Giá trị nội bộ | Nhãn trong Excel |
+|---|---|---|
+| `case_type` | `normal` / `abnormal` / `boundary` | Bình thường / Bất thường / Biên |
+| `priority` | `Cao` / `Trung bình` / `Thấp` | giữ nguyên |
+| Trạng thái | — (chỉ có trong Excel) | Chưa chạy · Đạt · Không đạt · Bị chặn · Không áp dụng |
+
+Ánh xạ này là **một chiều, chỉ dùng lúc xuất**. Trong CSDL và trong JSON của mô hình vẫn là giá trị
+nội bộ — đổi nhãn hiển thị không được kéo theo đổi dữ liệu đã lưu.
+
+### E.5. Hỗ trợ nhập liệu trên file
+
+| Thứ | Phạm vi | Nội dung |
+|---|---|---|
+| Ô chọn | cột Loại, Độ ưu tiên, Trạng thái | Lấy từ trang ẩn `DanhMuc`; gõ sai báo lỗi ngay |
+| Tô màu theo điều kiện | cột Trạng thái | Đạt xanh · Không đạt đỏ · Bị chặn cam · Không áp dụng xám |
+| Tô màu theo điều kiện | cột Độ ưu tiên | `Cao` in đỏ đậm |
+| Kẻ sọc dòng | cả vùng dữ liệu | Bằng công thức nên thêm/xoá dòng vẫn đúng |
+
+### E.6. Việc bộ ghi Excel phải làm
+
+Bốn việc này thuộc `app/export/`, mẫu không tự làm được:
+
+1. **Thay biến** ở khối tiêu đề (FR-7.13) — chỉ thay, không thực thi gì.
+2. **Cắt phần thừa**: xoá các dòng đã định dạng sẵn còn lại sau case cuối, rồi thu `print_area`,
+   vùng bộ lọc và vùng ô chọn về đúng dòng cuối. Không cắt thì file nộp cho khách có hàng trăm
+   dòng kẻ khung rỗng.
+3. **Nới vùng khi bộ case dài hơn 200 dòng**: chép định dạng của dòng 6 xuống các dòng thêm.
+4. **Đổ trang `Thông tin chung`** từ `general_preconditions`, `error_messages`, `skipped_groups`.
+
+### E.7. Sinh lại mẫu
+
+```bash
+python scripts/build_default_template.py     # ghi đè app/export/templates/mau-testcase-mac-dinh.xlsx
+```
+
+Kiểm thử `tests/unit/test_default_template.py` phải khẳng định: dòng tiêu đề dò được đúng ở dòng 5,
+đủ 12 cột đúng tên và đúng thứ tự, ba ô chọn còn hiệu lực, và trang `DanhMuc` vẫn ở trạng thái ẩn.
+
+---
+
+## Phụ lục — Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Nội dung | Người sửa |
 |---|---|---|---|
 | 1.0 | 2026-08-22 | Bản đầu | |
 | 1.1 | 2026-08-24 | Bổ sung FR-10 (mô hình tuỳ chỉnh, 3 mức M1/M2/M3), bảng `provider_profile`, NFR-S9/S10 chống SSRF, UI-09/UI-10, AC-F8/F9/S4, RR-08/RR-09 và chương 10 — Công nghệ sử dụng | |
+| 1.2 | 2026-08-24 | Mẫu Excel mặc định: viết lại FR-7.6, thêm FR-7.11..7.13, thêm Phụ lục D, bổ sung `sheet_name`/`is_builtin` cho bảng `excel_template`, siết lại AC-F4 và RR-01; §5 trỏ sang `docs/DATABASE.md`, §6.1 trỏ sang `docs/UI.md` | |
+| 1.4 | 2026-08-25 | Ô chọn model thay ô nhập tự do cho nhà cung cấp gắn sẵn (viết lại FR-2.7, thêm FR-2.14, cột `models_json`); cho chọn **nhiều** bộ ngữ cảnh một lần sinh (viết lại FR-3.3, thêm FR-3.9, bảng `generation_context`); thêm AC-F13, AC-F14 | |
+| 1.3 | 2026-08-24 | Đưa kết luận của DB-TCGEN-001 §13 và UI-TCGEN-001 §12 vào SRS: thêm FR-1.9/1.10, FR-3.7/3.8, FR-8.8, FR-9.6; nâng FR-3.4 lên *Bắt buộc*; viết lại §5 với 5 bảng mới (`context_preset_version`, `taxonomy_version`, `allowed_model_host`, `uploaded_file`, `generation_share`) và các cột còn thiếu của `generation`; thêm UI-03b và UI-11..UI-15; thêm NFR-O6, làm rõ NFR-M3 và NFR-O2; thêm AC-F10..F12, AC-S5, AC-S6 | |

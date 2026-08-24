@@ -1,0 +1,51 @@
+<tr class="case-row" data-case-id="{{ case.id }}"
+    x-show="(group === '' || group === '{{ case.group_code }}') && (prio === '' || prio === '{{ case.priority }}')">
+  <td class="text-center drag-handle" title="Kéo để đổi thứ tự">
+    {% if can_edit %}<i class="bi bi-grip-vertical"></i>{% endif %}
+  </td>
+  <td class="text-center"><code>{{ case.case_code }}</code></td>
+  <td class="col-wide"><div class="cell-edit" {% if can_edit %}contenteditable="plaintext-only"{% endif %}
+        data-case-id="{{ case.id }}" data-field="title">{{ case.title }}</div></td>
+  <td class="col-wide"><div class="cell-edit" {% if can_edit %}contenteditable="plaintext-only"{% endif %}
+        data-case-id="{{ case.id }}" data-field="precondition" data-multiline="1">{{ case.precondition }}</div></td>
+  <td class="col-wide"><div class="cell-edit" {% if can_edit %}contenteditable="plaintext-only"{% endif %}
+        data-case-id="{{ case.id }}" data-field="steps" data-multiline="1">{{ case.steps | join('\n') }}</div></td>
+  <td class="col-wide"><div class="cell-edit" {% if can_edit %}contenteditable="plaintext-only"{% endif %}
+        data-case-id="{{ case.id }}" data-field="data" data-multiline="1">{{ case.data or '' }}</div></td>
+  <td class="col-wide"><div class="cell-edit" {% if can_edit %}contenteditable="plaintext-only"{% endif %}
+        data-case-id="{{ case.id }}" data-field="expected" data-multiline="1">{{ case.expected }}</div></td>
+  <td class="col-narrow">
+    {% if can_edit %}
+    <select class="form-select form-select-sm" hx-patch="/cases/{{ case.id }}/select"
+            hx-vals='{"field":"case_type"}' name="value" hx-swap="none">
+      {% for value, label in case_types %}
+      <option value="{{ value }}" {% if case.case_type == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% else %}{{ case_type_labels[case.case_type] }}{% endif %}
+  </td>
+  <td class="col-narrow">
+    {% if can_edit %}
+    <select class="form-select form-select-sm" hx-patch="/cases/{{ case.id }}/select"
+            hx-vals='{"field":"priority"}' name="value" hx-swap="none">
+      {% for p in priorities %}
+      <option value="{{ p }}" {% if case.priority == p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    {% else %}{{ case.priority }}{% endif %}
+  </td>
+  <td class="text-nowrap text-center">
+    {% if case.is_edited %}<i class="bi bi-pencil-fill text-warning small" title="Đã sửa"></i>{% endif %}
+    {% if can_edit %}
+    <button class="btn btn-sm btn-link text-secondary p-1" title="Nhân bản"
+            hx-post="/cases/{{ case.id }}/duplicate" hx-target="#case-grid" hx-swap="outerHTML">
+      <i class="bi bi-copy"></i>
+    </button>
+    <button class="btn btn-sm btn-link text-danger p-1" title="Xoá"
+            hx-delete="/cases/{{ case.id }}" hx-target="#case-grid" hx-swap="outerHTML"
+            hx-confirm="Xoá case {{ case.case_code }}? Case này sẽ mất khỏi bộ testcase và khỏi file Excel xuất ra.">
+      <i class="bi bi-trash"></i>
+    </button>
+    {% endif %}
+  </td>
+</tr>

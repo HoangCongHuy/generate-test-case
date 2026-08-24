@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Quản trị — Miền cho phép{% endblock %}
+{% block content %}
+<h1 class="h5 mb-3">Quản trị — Miền cho phép</h1>
+{% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+
+<div class="card border-secondary shadow-sm mb-3">
+  <div class="card-header py-2 fw-semibold">Dải bị chặn cứng</div>
+  <div class="card-body py-2 small text-muted">
+    <code>127.0.0.0/8</code>, <code>::1</code>, <code>169.254.0.0/16</code> (gồm điểm cuối metadata
+    của máy ảo đám mây), <code>fe80::/10</code>. Hồ sơ mô hình không gọi tới đây được trừ khi quản
+    trị khai báo rõ dải tương ứng bên dưới — mở ra là mở đường dò quét mạng nội bộ.
+  </div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="table-responsive">
+<table class="table mb-0 align-middle">
+  <thead class="table-light"><tr><th>Mẫu</th><th>Loại</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>
+  {% for h in hosts %}
+    <tr>
+      <td><code>{{ h.pattern }}</code></td>
+      <td><span class="badge text-bg-light border">{{ h.kind }}</span></td>
+      <td class="small text-muted">{{ h.note or '—' }}</td>
+      <td>{% if h.is_active %}<span class="badge text-bg-success">bật</span>
+          {% else %}<span class="badge text-bg-secondary">tắt</span>{% endif %}</td>
+      <td class="text-end text-nowrap">
+        <form method="post" action="/admin/hosts/{{ h.id }}/toggle" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-secondary">{{ 'Tắt' if h.is_active else 'Bật' }}</button>
+        </form>
+        <form method="post" action="/admin/hosts/{{ h.id }}/delete" class="d-inline"
+              onsubmit="return confirm('Xoá {{ h.pattern }} khỏi danh sách cho phép?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-outline-danger">Xoá</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="text-center text-muted py-4">Chưa khai báo miền nào.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">Thêm miền hoặc dải IP</div>
+  <form method="post" action="/admin/hosts" class="card-body row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-5"><label class="form-label" for="pattern">Mẫu</label>
+      <input class="form-control" id="pattern" name="pattern" required
+             placeholder="llm.noi-bo.vn hoặc *.noi-bo.vn hoặc 10.20.0.0/16"></div>
+    <div class="col-md-5"><label class="form-label" for="note">Ghi chú</label>
+      <input class="form-control" id="note" name="note" placeholder="Ai xin mở, để làm gì"></div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-primary w-100">Thêm</button>
+    </div>
+    {% if pending_risky %}
+    <div class="col-12">
+      <div class="alert alert-danger mb-0">
+        <strong>Xác nhận lần hai:</strong> <code>{{ pending_risky }}</code> trỏ vào mạng nội bộ.
+        Mở nó nghĩa là hồ sơ mô hình gọi được tới máy chủ trong mạng của bạn (rủi ro SSRF).
+        <form method="post" action="/admin/hosts" class="mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="pattern" value="{{ pending_risky }}">
+          <input type="hidden" name="note" value="{{ pending_note }}">
+          <input type="hidden" name="confirm" value="1">
+          <button class="btn btn-sm btn-danger">Tôi hiểu rủi ro, vẫn thêm</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

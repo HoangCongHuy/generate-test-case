@@ -3,13 +3,12 @@
 | | |
 |---|---|
 | **Mã tài liệu** | DEV-TCGEN-001 |
-| **Phiên bản** | 1.0 |
+| **Phiên bản** | 1.2 |
 | **Ngày lập** | 2026-08-24 |
-| **Đi kèm** | `docs/SRS.md` v1.1 (SRS-TCGEN-001), `docs/ARCHITECTURE.md` v1.0 (ARC-TCGEN-001) |
+| **Đi kèm** | `docs/SRS.md` v1.4 (SRS-TCGEN-001), `docs/ARCHITECTURE.md` v1.0 (ARC-TCGEN-001), `docs/DATABASE.md` v1.2 (DB-TCGEN-001), `docs/UI.md` v1.2 (UI-TCGEN-001) |
 
-> **Trạng thái: mã nguồn chưa được viết.** Tài liệu này mô tả **cấu trúc mã nguồn ràng buộc** mà
-> phần hiện thực phải tuân theo — đọc trước khi gõ dòng code đầu tiên. Mỗi khi cấu trúc thật lệch
-> khỏi tài liệu này thì sửa tài liệu ngay trong cùng commit, không để lệch.
+> **Trạng thái: giai đoạn 1–6 đã hiện thực.** Cấu trúc dưới đây khớp với mã nguồn thật. Mỗi khi
+> cấu trúc thật lệch khỏi tài liệu này thì sửa tài liệu ngay trong cùng commit, không để lệch.
 
 Tài liệu này trả lời: *code nằm ở đâu, mỗi chỗ chịu trách nhiệm gì, thêm thứ mới thì sửa file nào.*
 Tài liệu **yêu cầu** (làm gì, vì sao) nằm ở `docs/SRS.md`.
@@ -22,8 +21,10 @@ Bốn nguyên tắc chi phối mọi quyết định dưới đây:
 
 1. **`CaseSet` (JSON) là trục xoay.** Mô hình sinh ra `CaseSet` → lưới sửa `CaseSet` → Excel dựng từ
    `CaseSet`. Đổi mẫu Excel không đụng prompt; đổi mô hình không đụng phần xuất file.
-2. **Phân tầng một chiều:** `web/` → `services/` → `repositories/` → `models/`. Tầng dưới **không**
-   biết gì về tầng trên. Route không truy vấn CSDL trực tiếp, service không đụng `Request`/`Response`.
+2. **Phân tầng một chiều:** `web/` → `services/` → `models/`. Tầng dưới **không** biết gì về tầng
+   trên. Route không truy vấn CSDL trực tiếp, service không đụng `Request`/`Response`.
+   *Chưa có tầng `repositories/`*: truy vấn hiện đủ đơn giản để nằm trong service. Tách ra khi một
+   truy vấn bị dùng lại ở ba chỗ trở lên hoặc dài quá 20 dòng.
 3. **Mọi mô hình đi qua một cổng duy nhất** — giao thức `LLMProvider`. Thêm nhà cung cấp là thêm một
    file trong `providers/`, không sửa chỗ nào khác (RB-07).
 4. **Không tin dữ liệu vào.** Tài liệu người dùng tải lên là dữ liệu để phân tích, không phải mệnh
@@ -38,6 +39,8 @@ testcase-gen/
 ├── docs/
 │   ├── SRS.md                     # Yêu cầu (nguồn sự thật về "làm gì")
 │   ├── ARCHITECTURE.md            # Triển khai: Docker, CI/CD, sao lưu
+│   ├── DATABASE.md                # Bảng, cột, ràng buộc, chính sách xoá
+│   ├── UI.md                      # 15 màn hình, mảnh HTMX, quy ước hiển thị
 │   └── CODEBASE.md                # Tài liệu này ("code ở đâu")
 │
 ├── app/
@@ -62,10 +65,8 @@ testcase-gen/
 │   │   ├── audit_service.py       # Ghi nhật ký thao tác vào bảng audit_log
 │   │   └── export_service.py      # Điều phối xuất Excel
 │   │
-│   ├── repositories/              # TẦNG 3 — truy vấn phức tạp
-│   │   ├── generation_repo.py
-│   │   ├── case_repo.py
-│   │   └── profile_repo.py
+│   │   ├── host_service.py        # Danh sách miền cho phép (FR-9.6)
+│   │   └── auth_service.py        # Đăng nhập, khoá tạm, đổi mật khẩu
 │   │
 │   ├── models/                    # TẦNG 4 — SQLAlchemy ORM, 1 file 1 bảng
 │   │   ├── base.py                # DeclarativeBase, mixin timestamp
@@ -79,9 +80,9 @@ testcase-gen/
 │   │   └── audit_log.py
 │   │
 │   ├── schemas/                   # Pydantic — hợp đồng dữ liệu
-│   │   ├── case.py                # ⭐ CaseSet, TestCase — lược đồ ở Phụ lục A của SRS
-│   │   ├── profile.py             # ProfileIn/Out, mẫu payload, cờ khả năng
-│   │   └── generation.py          # GenerateRequest, GenerationOut
+│   │   └── case.py                # ⭐ CaseSet, TestCase — lược đồ ở Phụ lục A của SRS
+│   │                              #   (hợp đồng hồ sơ mô hình nằm ở services/profile_service.py:
+│   │                              #    validate() + export_json(), vì nó gắn với biểu mẫu UI-09)
 │   │
 │   ├── providers/                 # ⭐ Cổng duy nhất ra mô hình
 │   │   ├── base.py                # Giao thức LLMProvider + ModelCapabilities + LLMError
@@ -91,6 +92,7 @@ testcase-gen/
 │   │   ├── gemini_provider.py     # responseSchema
 │   │   ├── custom_provider.py     # M3 — httpx thuần, chạy theo hồ sơ
 │   │   ├── payload_template.py    # Thay biến {{...}} trong mẫu payload (KHÔNG thực thi mã)
+│   │   ├── json_path.py           # Đọc $.choices[0].message.content — viết tay, không thư viện
 │   │   ├── json_coercion.py       # Chế độ dự phòng: trích JSON + kiểm tra + thử lại 1 lần
 │   │   └── url_guard.py           # ⭐ Chặn SSRF (NFR-S9) — mọi request M2/M3 phải đi qua
 │   │
@@ -105,12 +107,15 @@ testcase-gen/
 │   ├── prompt/                    # ⭐ Nơi quyết định chất lượng đầu ra
 │   │   ├── builder.py             # Ghép: system + taxonomy + bộ ngữ cảnh + tài liệu
 │   │   ├── system.md              # Vai trò, văn phong, điều cấm (không bịa id/thông báo lỗi)
-│   │   └── taxonomy.md            # Bộ luật nhóm A–H (Phụ lục B của SRS)
+│   │   ├── taxonomy.md            # HẠT GIỐNG bộ luật A–H — nguồn sự thật là taxonomy_version
+│   │   └── context_vlxp.md        # HẠT GIỐNG bộ ngữ cảnh VLXP (SRS Phụ lục C)
 │   │
 │   ├── export/
-│   │   ├── excel_writer.py        # Ghi CaseSet vào workbook
+│   │   ├── excel_writer.py        # Ghi CaseSet vào workbook; cắt dòng thừa, thay biến tiêu đề
 │   │   ├── template_mapper.py     # Dò dòng tiêu đề, chuẩn hoá tên cột, ánh xạ bí danh
-│   │   └── default_columns.py     # Bộ 12 cột chuẩn khi chưa có mẫu công ty
+│   │   ├── default_columns.py     # Tên 12 cột chuẩn + ánh xạ nhãn tiếng Việt (SRS Phụ lục D)
+│   │   └── templates/
+│   │       └── mau-testcase-mac-dinh.xlsx   # ⭐ Mẫu mặc định — đi theo image, KHÔNG ở storage/
 │   │
 │   ├── logging/                   # ⭐ Ghi log — xem §7
 │   │   ├── setup.py               # configure_logging(): dựng structlog, gọi MỘT lần ở main.py
@@ -130,6 +135,8 @@ testcase-gen/
 │   ├── static/                    # htmx.min.js, alpine.min.js, bootstrap.min.css — TỰ HOST
 │   └── cli.py                     # python -m app.cli create-admin | seed-context
 │
+├── scripts/
+│   └── build_default_template.py  # Sinh lại mẫu mặc định — sửa ở đây, không sửa tay .xlsx
 ├── alembic/versions/              # Di trú CSDL
 ├── tests/
 │   ├── unit/
@@ -184,8 +191,8 @@ Hiểu hai thứ này là hiểu toàn bộ mã nguồn.
 
 ```python
 class TestCase(BaseModel):
-    code: str            # "TC-G2" — khớp ^TC-[A-H]\d+$
-    group: Literal["A","B","C","D","E","F","G","H"]
+    code: str  # "TC-G2" — khớp ^TC-[A-H]\d+$
+    group: Literal["A", "B", "C", "D", "E", "F", "G", "H"]
     group_name: str
     title: str
     precondition: str
@@ -195,12 +202,13 @@ class TestCase(BaseModel):
     case_type: Literal["normal", "abnormal", "boundary"]
     priority: Literal["Cao", "Trung bình", "Thấp"]
 
+
 class CaseSet(BaseModel):
     screen_name: str
     ticket: str | None
     general_preconditions: list[str]
-    skipped_groups: list[SkippedGroup]   # nhóm bỏ qua + LÝ DO — bắt buộc, không im lặng
-    error_messages: list[ErrorMessage]   # tài liệu không nói → "(chưa xác định — cần đối chiếu)"
+    skipped_groups: list[SkippedGroup]  # nhóm bỏ qua + LÝ DO — bắt buộc, không im lặng
+    error_messages: list[ErrorMessage]  # tài liệu không nói → "(chưa xác định — cần đối chiếu)"
     cases: list[TestCase]
 ```
 
@@ -214,7 +222,8 @@ sửa xong phải chạy lại toàn bộ `tests/integration/test_providers.py`.
 class ModelCapabilities(BaseModel):
     supports_vision: bool
     supports_json_schema: bool
-    image_format: Literal["openai_image_url","anthropic_base64","gemini_inline_data","none"]
+    image_format: Literal["openai_image_url", "anthropic_base64", "gemini_inline_data", "none"]
+
 
 class LLMProvider(Protocol):
     capabilities: ModelCapabilities
@@ -296,16 +305,18 @@ Hệ thống có **ba luồng ghi khác nhau**, đừng trộn vào nhau:
 structlog:
 
 ```python
-structlog.configure(processors=[
-    structlog.contextvars.merge_contextvars,      # request_id, user_id gắn theo ngữ cảnh
-    structlog.processors.add_log_level,
-    structlog.processors.TimeStamper(fmt="iso"),
-    mask_secrets,                                 # ⭐ BẮT BUỘC, phải đứng TRƯỚC renderer
-    truncate_long_values,                         # cắt trường dài — tránh nuốt cả tài liệu vào log
-    structlog.processors.StackInfoRenderer(),
-    structlog.processors.format_exc_info,
-    structlog.processors.JSONRenderer(),          # môi trường dev: ConsoleRenderer
-])
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,  # request_id, user_id gắn theo ngữ cảnh
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso"),
+        mask_secrets,  # ⭐ BẮT BUỘC, phải đứng TRƯỚC renderer
+        truncate_long_values,  # cắt trường dài — tránh nuốt cả tài liệu vào log
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.JSONRenderer(),  # môi trường dev: ConsoleRenderer
+    ]
+)
 ```
 
 Hai bộ xử lý đầu dòng là điều kiện sống còn:
@@ -399,7 +410,7 @@ buộc thì ứng dụng không khởi động** (fail fast, không chạy với
 
 ## 9. Cơ sở dữ liệu
 
-Bảng và cột: xem **§5 của SRS**. Quy ước bổ sung ở tầng mã:
+Bảng và cột: xem **`docs/DATABASE.md`** (SRS §5 chỉ nêu ở mức nghiệp vụ). Quy ước bổ sung ở tầng mã:
 
 - Một bảng = một file trong `models/`, tên file bằng tên bảng.
 - Mọi bảng có `created_at`; bảng có sửa đổi thì thêm `updated_at` (mixin ở `models/base.py`).
@@ -466,8 +477,8 @@ Sinh `ENCRYPTION_KEY`:
 | FR-4 Nạp tài liệu | `ingest/` |
 | FR-5 Sinh testcase | `services/generation_service.py`, `prompt/`, `providers/` |
 | FR-6 Lưới sửa | `web/generate.py`, `services/case_service.py`, `templates/partials/case_grid.html` |
-| FR-7 Xuất Excel | `export/` |
-| FR-8 Lịch sử | `web/history.py`, `repositories/generation_repo.py` |
+| FR-7 Xuất Excel | `export/`, `export/templates/mau-testcase-mac-dinh.xlsx`, `scripts/build_default_template.py` |
+| FR-8 Lịch sử | `web/history.py`, `services/generation_service.py` |
 | FR-9 Quản trị | `web/admin.py`, `app/cli.py` |
 | **FR-10 Mô hình tuỳ chỉnh** | `providers/custom_provider.py`, `payload_template.py`, `url_guard.py`, `web/profiles.py`, `services/profile_service.py` |
 | NFR-S1, S2 | `security/crypto.py`, `security/masking.py`, `logging/processors.py` (bộ che đặt trước renderer) |
@@ -481,3 +492,5 @@ Sinh `ENCRYPTION_KEY`:
 | Phiên bản | Ngày | Nội dung | Người sửa |
 |---|---|---|---|
 | 1.0 | 2026-08-24 | Bản đầu, đi kèm SRS v1.1 | |
+| 1.1 | 2026-08-24 | Mẫu Excel mặc định: thêm `export/templates/`, `scripts/build_default_template.py`; đi kèm SRS v1.2 | |
+| 1.2 | 2026-08-24 | Đồng bộ với mã nguồn đã hiện thực: bỏ tầng `repositories/` (chưa cần), `schemas/` chỉ còn `case.py`, thêm `providers/json_path.py` và hai tệp hạt giống trong `prompt/` | |

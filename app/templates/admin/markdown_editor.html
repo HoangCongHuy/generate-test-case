@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1 class="h5 mb-3">{{ heading }}</h1>
+
+{% if notice %}<div class="alert alert-warning py-2 small">{{ notice }}</div>{% endif %}
+{% if saved %}<div class="alert alert-success py-2 small">Đã lưu thành phiên bản {{ saved }}.</div>{% endif %}
+
+<div class="row g-3">
+  {% if presets is defined %}
+  <div class="col-lg-3">
+    <div class="card shadow-sm">
+      <div class="card-header py-2 fw-semibold">Bộ ngữ cảnh</div>
+      <div class="list-group list-group-flush">
+        {% for p in presets %}
+        <a class="list-group-item list-group-item-action {% if p.id == current_preset.id %}active{% endif %}"
+           href="/admin/contexts?preset_id={{ p.id }}">{{ p.name }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if presets is defined %}col-lg-9{% else %}col-12{% endif %}">
+    <form method="post" class="card shadow-sm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if current_preset is defined and current_preset %}
+      <input type="hidden" name="preset_id" value="{{ current_preset.id }}">
+      {% endif %}
+      <div class="card-body">
+        <textarea class="form-control font-monospace" name="content_md" rows="22"
+                  style="font-size:0.85rem">{{ content_md }}</textarea>
+        <div class="mt-3">
+          <label class="form-label" for="note">Sửa gì so với bản trước</label>
+          <input class="form-control" id="note" name="change_note" placeholder="Ví dụ: bổ sung quy tắc phân miền">
+        </div>
+      </div>
+      <div class="card-footer d-flex justify-content-between align-items-center">
+        <span class="text-muted small">
+          {% if versions %}Đang dùng phiên bản {{ versions[0].version_no }}{% else %}Chưa có phiên bản nào{% endif %}
+        </span>
+        <button class="btn btn-primary">Lưu thành phiên bản mới</button>
+      </div>
+    </form>
+
+    {% if versions %}
+    <details class="card shadow-sm mt-3">
+      <summary class="card-header fw-semibold" style="cursor:pointer">Lịch sử phiên bản ({{ versions | length }})</summary>
+      <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Phiên bản</th><th>Thời điểm</th><th>Ghi chú</th><th></th></tr></thead>
+        <tbody>
+        {% for v in versions %}
+        <tr>
+          <td>{{ v.version_no }} {% if v.is_current %}<span class="badge text-bg-success">đang dùng</span>{% endif %}</td>
+          <td class="small text-muted">{{ v.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td class="small">{{ v.change_note or '—' }}</td>
+          <td class="text-end">
+            {% if not v.is_current %}
+            <form method="post" action="{{ restore_url }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="version_id" value="{{ v.id }}">
+              <button class="btn btn-sm btn-outline-secondary">Khôi phục</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

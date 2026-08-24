@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Sinh testcase — TestCase Generator{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">Sinh testcase</h1>
+
+{% if not credentials %}
+<div class="card shadow-sm">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-plug fs-1 text-muted"></i>
+    <h2 class="h5 mt-3">Bạn chưa khai báo mô hình nào</h2>
+    <p class="text-muted">Cần ít nhất một bộ kết nối tới mô hình trước khi sinh testcase.</p>
+    <a class="btn btn-primary" href="/settings">Thêm bộ kết nối</a>
+  </div>
+</div>
+{% else %}
+<form method="post" action="/generations" enctype="multipart/form-data" class="card shadow-sm"
+      x-data="{ busy: false }" @submit="busy = true">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="card-body">
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">Bộ ngữ cảnh <span class="text-muted fw-normal">(chọn nhiều được)</span></label>
+        {% if presets %}
+        <div class="border rounded p-2" style="max-height:172px;overflow-y:auto">
+          {% for preset in presets %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="context_preset_ids"
+                   value="{{ preset.id }}" id="ctx-{{ preset.id }}"
+                   {% if loop.first %}checked{% endif %}>
+            <label class="form-check-label" for="ctx-{{ preset.id }}">
+              {{ preset.name }}
+              {% if preset.description %}
+              <span class="text-muted small d-block">{{ preset.description }}</span>
+              {% endif %}
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="form-text">
+          Chọn nhiều bộ thì tri thức được ghép theo thứ tự trong danh sách này.
+        </div>
+        {% else %}
+        <div class="text-muted small border rounded p-2">Chưa có bộ ngữ cảnh nào.</div>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="credential">Mô hình</label>
+        <select class="form-select" id="credential" name="credential_id"
+                hx-get="/models" hx-target="#model-box" hx-trigger="change"
+                hx-include="#credential">
+          {% for cred in credentials %}
+          <option value="{{ cred.id }}" {% if cred.is_default %}selected{% endif %}>
+            {{ cred.label }} — {{ cred.profile.name }}
+          </option>
+          {% endfor %}
+        </select>
+        <div id="model-box" class="mt-2">{% include "partials/model_select.html" %}</div>
+      </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-md-8">
+        <label class="form-label" for="screen">Màn hình / chức năng <span class="text-danger">*</span></label>
+        <input class="form-control" id="screen" name="screen_name" required
+               placeholder="Ví dụ: Sửa danh mục chương trình đào tạo" value="{{ form.screen_name or '' }}">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="ticket">Mã ticket</label>
+        <input class="form-control" id="ticket" name="ticket" placeholder="VLMS-3154" value="{{ form.ticket or '' }}">
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <label class="form-label" for="doc">Tài liệu nghiệp vụ <span class="text-danger">*</span></label>
+      <textarea class="form-control" id="doc" name="document_text" rows="12"
+                placeholder="Dán nội dung tài liệu nghiệp vụ tại đây…"
+                hx-post="/estimate-tokens" hx-trigger="keyup changed delay:500ms"
+                hx-target="#token-estimate">{{ form.document_text or '' }}</textarea>
+    </div>
+
+    <div class="mt-3">
+      <label class="form-label" for="files">Tệp và ảnh đính kèm</label>
+      <input class="form-control" type="file" id="files" name="files" multiple
+             accept=".md,.txt,.docx,.pdf,.xlsx,.png,.jpg,.jpeg">
+      <div class="form-text">
+        Nhận .md, .txt, .docx, .pdf, .xlsx và ảnh .png/.jpg. Tối đa {{ max_upload_mb }} MB mỗi tệp.
+      </div>
+    </div>
+
+    <details class="mt-3">
+      <summary class="text-primary" style="cursor:pointer">Ghi chú riêng cho lần sinh này</summary>
+      <textarea class="form-control mt-2" name="extra_note" rows="3"
+                placeholder="Ghép thêm vào ngữ cảnh, không sửa bộ gốc"></textarea>
+    </details>
+
+    <div class="alert alert-warning py-2 small mt-3 mb-0">
+      <i class="bi bi-exclamation-triangle"></i>
+      Tài liệu sẽ được gửi tới điểm cuối của mô hình bạn đang chọn. Cân nhắc nếu tài liệu có
+      thông tin nhạy cảm.
+    </div>
+  </div>
+
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <span id="token-estimate" class="text-muted small">{% include "partials/token_estimate.html" %}</span>
+    <button class="btn btn-primary" :disabled="busy">
+      <span x-show="busy" class="spinner-border spinner-border-sm me-1"></span>
+      <span x-text="busy ? 'Đang sinh…' : 'Sinh case'">Sinh case</span>
+    </button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

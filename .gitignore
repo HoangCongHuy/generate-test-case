@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.venv-tmp/
+.env
+storage/uploads/*
+storage/templates/*
+!storage/**/.gitkeep
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/

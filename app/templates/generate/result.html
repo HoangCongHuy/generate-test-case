@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ generation.screen_name }} — TestCase Generator{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h5 mb-1">{{ generation.screen_name }}
+      {% if generation.ticket %}<span class="text-muted">· {{ generation.ticket }}</span>{% endif %}
+    </h1>
+    <div class="text-muted small">
+      {{ generation.provider_snapshot.get('profile_name', '') }} · {{ generation.model }}
+      {% if generation.token_in %} · {{ generation.token_in }}/{{ generation.token_out }} token{% endif %}
+      {% if generation.duration_ms %} · {{ (generation.duration_ms / 1000) | round(1) }}s{% endif %}
+    </div>
+    {% if contexts %}
+    <div class="text-muted small">
+      Bộ ngữ cảnh:
+      {% for c in contexts %}
+      <span class="badge text-bg-light border">{{ c.preset.name }} v{{ c.version_no }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if generation.status == 'done' %}
+  <div class="btn-group">
+    <a class="btn btn-primary" href="/generations/{{ generation.id }}/export">
+      <i class="bi bi-download"></i> Tải Excel
+    </a>
+    <button class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown"></button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="/generations/{{ generation.id }}/export">Excel (.xlsx)</a></li>
+      <li><a class="dropdown-item" href="/generations/{{ generation.id }}/export.md">Bản .md chi tiết</a></li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+
+{% if not can_edit %}
+<div class="alert alert-info py-2">
+  <i class="bi bi-eye"></i> Bạn đang xem bản chia sẻ — chỉ đọc, không sửa được.
+</div>
+{% endif %}
+
+{% include "partials/generation_status.html" %}
+{% endblock %}
+
+{% block scripts %}<script src="/static/grid.js?v={{ static_version }}"></script>{% endblock %}

@@ -1,0 +1,108 @@
+{# Lưới sửa case (UI-03) — bảng HTML thật, mỗi case một <tr> để HTMX thay được từng dòng #}
+<div id="case-grid" data-generation-id="{{ generation.id }}">
+  {% include "partials/coverage_warning.html" %}
+
+  <div class="card shadow-sm" x-data="{ group: '', prio: '' }">
+    <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+      <select class="form-select form-select-sm w-auto" x-model="group">
+        <option value="">Tất cả nhóm</option>
+        {% for code, name in group_names.items() %}
+        <option value="{{ code }}">{{ code }} — {{ name }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-select form-select-sm w-auto" x-model="prio">
+        <option value="">Mọi độ ưu tiên</option>
+        {% for p in priorities %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+      <span class="ms-auto text-muted small">{{ cases | length }} case</span>
+      {% if can_edit %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+          <i class="bi bi-plus-lg"></i> Thêm case
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          {% for code, name in group_names.items() %}
+          <li><button class="dropdown-item" hx-post="/generations/{{ generation.id }}/cases"
+                      hx-vals='{"group":"{{ code }}"}' hx-target="#case-grid" hx-swap="outerHTML">
+            Nhóm {{ code }} — {{ name }}</button></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid-scroll">
+      <table class="table table-sm table-bordered mb-0 case-grid">
+        <thead>
+          <tr>
+            <th style="width:32px"></th>
+            <th style="width:80px">Mã TC</th>
+            <th style="width:220px">Mô tả</th>
+            <th style="width:200px">Tiền điều kiện</th>
+            <th style="width:280px">Các bước thực hiện</th>
+            <th style="width:180px">Dữ liệu</th>
+            <th style="width:260px">Kết quả mong đợi</th>
+            <th style="width:140px">Loại</th>
+            <th style="width:125px">Độ ưu tiên</th>
+            <th style="width:90px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group_code, group_cases in grouped %}
+          <tr class="group-row" x-show="group === '' || group === '{{ group_code }}'">
+            <td colspan="10"><span
+              class="{% if group_code in required_groups %}group-required{% endif %}"
+              >Nhóm {{ group_code }} — {{ group_names[group_code] }}</span>
+              <span class="text-muted fw-normal">· {{ group_cases | length }} case</span></td>
+          </tr>
+          {% for case in group_cases %}
+          {% include "partials/case_row.html" %}
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# Ba khối gập cuối trang: phần không nhét vừa lưới #}
+  <div class="row mt-3 g-3">
+    <div class="col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header py-2 fw-semibold">Tiền điều kiện chung
+          <span class="badge text-bg-secondary">{{ generation.general_preconditions | length }}</span></div>
+        <div class="card-body py-2">
+          <ol class="mb-0 small">
+            {% for item in generation.general_preconditions %}<li>{{ item }}</li>
+            {% else %}<span class="text-muted">Không có</span>{% endfor %}
+          </ol>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header py-2 fw-semibold">Bảng tra thông báo lỗi
+          <span class="badge text-bg-secondary">{{ generation.error_messages | length }}</span></div>
+        <div class="card-body py-2">
+          <table class="table table-sm mb-0 small">
+            {% for item in generation.error_messages %}
+            <tr><td class="text-muted">{{ item.field }}</td><td>{{ item.message }}</td></tr>
+            {% else %}<tr><td class="text-muted">Không có</td></tr>{% endfor %}
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header py-2 fw-semibold">Nhóm đã bỏ qua
+          <span class="badge text-bg-secondary">{{ generation.skipped_groups | length }}</span></div>
+        <div class="card-body py-2">
+          <ul class="mb-0 small">
+            {% for item in generation.skipped_groups %}
+            <li><strong>{{ item.group }}</strong> — {{ item.reason }}</li>
+            {% else %}<span class="text-muted">Không có</span>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

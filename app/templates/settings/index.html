@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Cài đặt của tôi — TestCase Generator{% endblock %}
+{% block content %}
+<h1 class="h5 mb-3">Cài đặt của tôi</h1>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-cred">Bộ kết nối</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-account">Tài khoản</a></li>
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="tab-cred">
+    {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+    <div class="card shadow-sm mb-3">
+      <div class="table-responsive">
+      <table class="table mb-0 align-middle">
+        <thead class="table-light"><tr>
+          <th>Tên hiển thị</th><th>Hồ sơ mô hình</th><th>Model</th><th>API key</th><th>Kiểm tra</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for c in credentials %}
+          <tr>
+            <td>{% if c.is_default %}<i class="bi bi-star-fill text-warning" title="Mặc định"></i> {% endif %}{{ c.label }}</td>
+            <td class="small text-muted">{{ c.profile.name }}</td>
+            <td class="small">{{ c.model or '—' }}</td>
+            <td class="masked-key small">{{ c.masked_key }}</td>
+            <td class="small">
+              {% if c.last_check_ok is none %}<span class="text-muted">chưa kiểm tra</span>
+              {% elif c.last_check_ok %}<span class="text-success"><i class="bi bi-circle-fill small"></i> OK</span>
+              {% else %}<span class="text-danger" title="{{ c.last_check_message }}"><i class="bi bi-circle-fill small"></i> lỗi</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-outline-secondary" hx-post="/credentials/{{ c.id }}/test"
+                      hx-target="#check-result-{{ c.id }}" hx-swap="innerHTML">Kiểm tra kết nối</button>
+              <button class="btn btn-sm btn-outline-danger" hx-delete="/credentials/{{ c.id }}"
+                      hx-confirm="Xoá bộ kết nối '{{ c.label }}'? API key đã lưu sẽ mất."
+                      hx-target="closest tr" hx-swap="outerHTML">Xoá</button>
+            </td>
+          </tr>
+          <tr><td colspan="6" class="py-0 border-0"><div id="check-result-{{ c.id }}"></div></td></tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">Chưa có bộ kết nối nào.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">Thêm bộ kết nối</div>
+      <form method="post" action="/credentials" class="card-body row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="col-md-4">
+          <label class="form-label" for="label">Tên hiển thị <span class="text-danger">*</span></label>
+          <input class="form-control" id="label" name="label" required placeholder="Claude — key cá nhân">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="profile">Hồ sơ mô hình</label>
+          <select class="form-select" id="profile" name="profile_id"
+                  hx-get="/profile-models" hx-target="#cred-model-box" hx-trigger="change"
+                  hx-include="#profile">
+            {% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Model</label>
+          <div id="cred-model-box">{% include "partials/model_select.html" %}</div>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="api_key">API key</label>
+          <input class="form-control" id="api_key" name="api_key" type="password" autocomplete="new-password">
+          <div class="form-text">Để trống nếu điểm cuối nội bộ không cần xác thực.</div>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="base_url">Base URL</label>
+          <input class="form-control" id="base_url" name="base_url" placeholder="chỉ dùng cho hồ sơ tương thích OpenAI">
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="is_default" name="is_default" value="1">
+            <label class="form-check-label" for="is_default">Mặc định</label>
+          </div>
+        </div>
+        <div class="col-12"><button class="btn btn-primary">Lưu bộ kết nối</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="tab-account">
+    <div class="card shadow-sm"><div class="card-body">
+      <h2 class="h6">Đổi mật khẩu</h2>
+      {% if password_error %}<div class="alert alert-danger py-2 small">{{ password_error }}</div>{% endif %}
+      <form method="post" action="/settings/password" class="row g-3" style="max-width:520px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="col-12"><label class="form-label" for="cur">Mật khẩu hiện tại</label>
+          <input class="form-control" id="cur" name="current_password" type="password" required></div>
+        <div class="col-12"><label class="form-label" for="new1">Mật khẩu mới</label>
+          <input class="form-control" id="new1" name="password" type="password" required minlength="8"></div>
+        <div class="col-12"><label class="form-label" for="new2">Nhập lại mật khẩu mới</label>
+          <input class="form-control" id="new2" name="password_confirm" type="password" required></div>
+        <div class="col-12"><button class="btn btn-primary">Đổi mật khẩu</button></div>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

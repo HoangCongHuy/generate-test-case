@@ -5,7 +5,7 @@
 | **Mã tài liệu** | ARC-TCGEN-001 |
 | **Phiên bản** | 1.0 |
 | **Ngày lập** | 2026-08-24 |
-| **Đi kèm** | `docs/SRS.md` v1.1, `docs/CODEBASE.md` v1.0 |
+| **Đi kèm** | `docs/SRS.md` v1.4, `docs/CODEBASE.md` v1.2, `docs/DATABASE.md` v1.2, `docs/UI.md` v1.2 |
 
 > Tài liệu này trả lời: **hệ thống chạy ở đâu, đóng gói thế nào, code đi từ GitHub tới máy chủ bằng
 > đường nào.** Cấu trúc mã nguồn xem `CODEBASE.md`; yêu cầu nghiệp vụ xem `SRS.md`.
