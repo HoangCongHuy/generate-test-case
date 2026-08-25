@@ -7,11 +7,13 @@
 <div class="alert alert-danger"><ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
 {% endif %}
 
-<form method="post" class="card shadow-sm" x-data="{
-        kind: '{{ profile.kind or 'custom' }}',
-        modelsText: {{ models_text | tojson }},
-        models: {{ models_text | tojson }}.split('\n').map(s=>s.trim()).filter(Boolean)
-      }">
+<form method="post" class="card shadow-sm" x-data='{
+      kind: {{ (profile.kind or "custom") | tojson }},
+      modelsText: {{ models_text | tojson }},
+      get models() {
+        return this.modelsText.split("\n").map(s => s.trim()).filter(Boolean);
+      }
+    }'>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="card-body">
     <div class="mb-3">
@@ -83,6 +85,21 @@
           <input class="form-control" id="timeout_s" name="timeout_s" type="number" min="5" max="600"
                  value="{{ profile.timeout_s or 120 }}">
         </div>
+        <div class="col-md-2">
+          <label class="form-label" for="max_tokens">Hạn mức token</label>
+          <input class="form-control" id="max_tokens" name="max_tokens" type="number"
+                 min="256" max="200000" step="1000" value="{{ profile.max_tokens or 16000 }}">
+          <div class="form-text">Model suy luận tính cả phần nghĩ vào đây — thiếu thì nó
+            nghĩ xong là hết chỗ trả kết quả. Xem trần của nhà cung cấp trước khi tăng.</div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="groups_per_call">Nhóm mỗi lượt</label>
+          <input class="form-control" id="groups_per_call" name="groups_per_call" type="number"
+                 min="0" max="8" value="{{ profile.groups_per_call or 0 }}">
+          <div class="form-text">0 = xin cả tám nhóm A–H trong một lượt. Đặt 1–2 khi model
+            nghĩ nhiều hoặc hay hết hạn mức: chia thành nhiều lượt ngắn, lô nào hỏng chỉ mất
+            nhóm của lô đó.</div>
+        </div>
       </div>
 
       <div class="row g-3 mt-1">
@@ -151,7 +168,7 @@
     <div class="mb-3">
       <label class="form-label" for="models_text">Danh sách model cho ô chọn</label>
       <textarea class="form-control font-monospace" id="models_text" name="models_text" rows="4"
-                x-model="modelsText" @input="models = modelsText.split('\n').map(s=>s.trim()).filter(Boolean)"
+                x-model="modelsText"
                 placeholder="Mỗi dòng một tên model">{{ models_text }}</textarea>
       <div class="form-text">
         Người dùng chỉ chọn được model trong danh sách này, không gõ tay. Hệ thống ưu tiên hỏi

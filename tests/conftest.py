@@ -16,7 +16,13 @@ os.environ.setdefault("ALLOWED_MODEL_HOSTS", "api.anthropic.com,api.openai.com")
 
 import pytest  # noqa: E402
 
+from app.eventloop import new_event_loop  # noqa: E402
 from app.schemas.case import CaseSet, ErrorMessage, SkippedGroup, TestCase  # noqa: E402
+
+
+def pytest_asyncio_loop_factories(config, item):
+    """pytest-asyncio tự dựng vòng lặp, không đi qua `app.eventloop.run` — xem module đó."""
+    return {"selector": new_event_loop}
 
 
 @pytest.fixture

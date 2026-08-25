@@ -167,3 +167,34 @@ async def test_co_bo_nho_dem_khong_hoi_lai_moi_lan() -> None:
         await credential_service.list_models(session, credential)
 
     assert route.call_count == 1
+
+
+@respx.mock
+async def test_gateway_opencode_liet_ke_dong_va_gop_du_phong() -> None:
+    """Zen/Go có `GET /models`; danh sách seed chỉ là dự phòng khi máy chủ không ra Internet."""
+    respx.get("https://opencode.ai/zen/go/v1/models").mock(
+        return_value=httpx.Response(
+            200, json={"data": [{"id": "kimi-k3"}, {"id": "model-vua-ra-mat"}]}
+        )
+    )
+    async with get_sessionmaker()() as session:
+        user = await _user(session)
+        profile = await _profile(
+            session,
+            name="KT-OpenCodeGo",
+            kind="builtin",
+            builtin_code="opencode_go",
+            models_json=["deepseek-v4-pro", "kimi-k3"],
+            default_model="deepseek-v4-pro",
+        )
+        credential = await _credential(
+            session, user.id, profile, "KT-OpenCodeGo-cred", model="deepseek-v4-pro"
+        )
+        await session.commit()
+        credential_service.invalidate_models_cache(credential.id)
+        models = await credential_service.list_models(session, credential)
+
+    assert credential_service.uses_select(profile, models) is True
+    assert "model-vua-ra-mat" in models
+    # Model đang dùng không được biến mất dù gateway không còn liệt kê
+    assert "deepseek-v4-pro" in models

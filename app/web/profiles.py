@@ -21,7 +21,7 @@ KIND_LABELS = {
     "custom": "M3 — tuỳ chỉnh",
 }
 KIND_CHOICES = [
-    ("builtin", "M1 gắn sẵn", "Claude, GPT, Gemini"),
+    ("builtin", "M1 gắn sẵn", "Claude, GPT, Gemini, OpenCode Zen/Go"),
     ("openai_compatible", "M2 tương thích OpenAI", "Ollama, vLLM, LM Studio, gateway nội bộ"),
     ("custom", "M3 tuỳ chỉnh", "API nội bộ không theo chuẩn nào"),
 ]
@@ -29,6 +29,9 @@ BUILTIN_CHOICES = [
     ("anthropic", "Anthropic (Claude)"),
     ("openai", "OpenAI (GPT)"),
     ("gemini", "Google (Gemini)"),
+    ("opencode_zen", "OpenCode Zen"),
+    ("opencode_go", "OpenCode Go"),
+    ("opencode_zen_claude", "OpenCode Zen (Claude)"),
 ]
 AUTH_CHOICES = [
     ("bearer", "Bearer"),
@@ -87,6 +90,8 @@ class _Blank:
     default_model = ""
     models_json: list = []
     timeout_s = 120
+    max_tokens = 16000
+    groups_per_call = 0
     verify_tls = True
     owner_user_id = 1
 
@@ -153,6 +158,8 @@ async def _save(session, user, profile: ProviderProfile | None, form: dict) -> P
     target.supports_vision = form["supports_vision"]
     target.supports_json_schema = form["supports_json_schema"]
     target.timeout_s = form["timeout_s"]
+    target.max_tokens = form["max_tokens"]
+    target.groups_per_call = form["groups_per_call"]
     target.verify_tls = form["verify_tls"]
     target.http_method = form.get("http_method") or "POST"
     target.image_format = form.get("image_format") or "none"
@@ -207,6 +214,8 @@ async def save_profile(
             "supports_vision": bool(raw.get("supports_vision")),
             "supports_json_schema": bool(raw.get("supports_json_schema")),
             "timeout_s": int(raw.get("timeout_s") or 120),
+            "max_tokens": int(raw.get("max_tokens") or 16000),
+            "groups_per_call": int(raw.get("groups_per_call") or 0),
             "verify_tls": bool(raw.get("verify_tls")),
             "models_json": [
                 line.strip()

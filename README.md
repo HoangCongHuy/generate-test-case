@@ -47,6 +47,20 @@ uvicorn app.main:app --reload
 
 Mở http://127.0.0.1:8000 — đăng nhập rồi vào **Cài đặt** thêm bộ kết nối mô hình trước khi sinh.
 
+Mọi lệnh phải chạy **từ thư mục gốc dự án** — `.env`, `UPLOAD_DIR`, `TEMPLATE_DIR` đều là đường dẫn
+tương đối; chạy từ chỗ khác thì ứng dụng báo thiếu năm biến bắt buộc.
+
+### Windows
+
+psycopg bất đồng bộ từ chối `ProactorEventLoop` — vòng lặp mặc định của Windows — nên uvicorn cần
+chỉ định vòng lặp kiểu selector (xem `app/eventloop.py`):
+
+```bash
+uvicorn app.main:app --reload --loop app.eventloop:new_event_loop
+```
+
+`python -m app.cli` và `pytest` đã tự xử lý, không cần cờ gì thêm.
+
 ## Kiểm thử
 
 ```bash
@@ -93,6 +107,11 @@ app/
 
 Với model chỉ khác điểm cuối (M2) hoặc khác hình dạng request/response (M3) thì **không viết code** —
 người dùng tự khai báo hồ sơ trên màn Hồ sơ mô hình.
+
+Gateway tương thích OpenAI mà muốn cho vào nhóm gắn sẵn (OpenCode Zen/Go) thì càng ngắn: thêm base
+URL vào `DEFAULT_BASE_URLS` + một nhánh trong `_build_builtin`, thêm mã vào `BUILTIN_CHOICES`
+(`app/web/profiles.py`), và một bản di trú seed hồ sơ kèm miền vào `allowed_model_host` — thiếu
+miền là `url_guard` chặn. Không có file provider mới.
 
 ## Bí mật
 

@@ -113,6 +113,40 @@ async def save_preset_version(
     return version
 
 
+async def create_preset(
+    session: AsyncSession,
+    *,
+    name: str,
+    description: str | None,
+    content_md: str,
+    user_id: int | None,
+) -> ContextPreset:
+    """Tạo bộ ngữ cảnh mới kèm phiên bản đầu tiên (đang dùng). Tên phải là duy nhất."""
+    existing = await session.scalar(select(ContextPreset).where(ContextPreset.name == name))
+    if existing is not None:
+        raise ValueError(f"Đã có bộ ngữ cảnh tên “{name}”.")
+    preset = ContextPreset(
+        name=name,
+        description=description,
+        is_active=True,
+        is_seeded=False,
+        created_by=user_id,
+    )
+    session.add(preset)
+    await session.flush()
+    version = ContextPresetVersion(
+        context_preset_id=preset.id,
+        version_no=1,
+        content_md=content_md,
+        change_note="Tạo mới",
+        is_current=True,
+        created_by=user_id,
+    )
+    session.add(version)
+    await session.flush()
+    return preset
+
+
 async def current_taxonomy(session: AsyncSession) -> TaxonomyVersion | None:
     return await session.scalar(select(TaxonomyVersion).where(TaxonomyVersion.is_current))
 

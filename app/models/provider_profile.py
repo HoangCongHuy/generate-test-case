@@ -84,6 +84,12 @@ class ProviderProfile(Base, TimestampMixin):
     # trên UI-09, không cần triển khai lại. Dùng làm dự phòng khi không gọi được API liệt kê.
     models_json: Mapped[list[Any]] = mapped_column(JsonB, nullable=False, default=list)
     timeout_s: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("120"))
+    # Model suy luận tính cả phần nghĩ vào hạn mức này, nên trần của mỗi nhà cung cấp
+    # một khác — gpt-4o chỉ nhận 16384, Claude nhận 64000 (SRS FR-10.6).
+    max_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("16000"))
+    # 0 = xin cả tám nhóm trong một lượt (mặc định cũ). 1..8 = số nhóm mỗi lượt gọi, dành cho
+    # model nghĩ nhiều hoặc gateway hay đứt giữa chừng (FR-5.10).
+    groups_per_call: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     verify_tls: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     is_seeded: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_by: Mapped[int | None] = mapped_column(

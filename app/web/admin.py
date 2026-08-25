@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
@@ -149,10 +150,8 @@ async def contexts_page(
     request: Request, session: DbSession, user: AdminUser, preset_id: int | None = None
 ):
     presets = await context_service.list_presets(session, only_active=False)
-    if not presets:
-        raise HTTPException(404, "Chưa có bộ ngữ cảnh nào.")
-    current = next((p for p in presets if p.id == preset_id), presets[0])
-    versions = await context_service.list_versions(session, current.id)
+    current = next((p for p in presets if p.id == preset_id), presets[0] if presets else None)
+    versions = await context_service.list_versions(session, current.id) if current else []
     return render(
         request,
         "admin/markdown_editor.html",
@@ -165,7 +164,9 @@ async def contexts_page(
             "versions": versions,
             "content_md": versions[0].content_md if versions else "",
             "restore_url": "/admin/contexts/restore",
+            "create_url": "/admin/contexts/new",
             "saved": request.query_params.get("saved"),
+            "error": request.query_params.get("error"),
         },
     )
 
@@ -196,6 +197,40 @@ async def save_context(
     return RedirectResponse(
         f"/admin/contexts?preset_id={preset_id}&saved={version.version_no}", status_code=303
     )
+
+
+@router.post("/contexts/new")
+async def create_context(
+    session: DbSession,
+    user: AdminUser,
+    name: str = Form(...),
+    description: str = Form(""),
+    content_md: str = Form(""),
+):
+    if not name.strip():
+        return RedirectResponse(
+            "/admin/contexts?error=" + quote("Tên bộ ngữ cảnh không được để trống."),
+            status_code=303,
+        )
+    try:
+        preset = await context_service.create_preset(
+            session,
+            name=name.strip(),
+            description=description.strip() or None,
+            content_md=content_md,
+            user_id=user.id,
+        )
+    except ValueError as exc:
+        return RedirectResponse("/admin/contexts?error=" + quote(str(exc)), status_code=303)
+    await audit_service.record(
+        session,
+        user=user,
+        action="context.created",
+        target_type="context_preset",
+        target_id=preset.id,
+        detail={"name": preset.name},
+    )
+    return RedirectResponse(f"/admin/contexts?preset_id={preset.id}&saved=1", status_code=303)
 
 
 @router.post("/contexts/restore")

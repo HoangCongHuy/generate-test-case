@@ -54,6 +54,15 @@ def describe_validation_error(exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
+def json_only_reminder() -> str:
+    """Nhắc lại khi phản hồi không có khối JSON nào — dùng cho lần thử thứ hai (FR-5.3)."""
+    return (
+        "Phản hồi trước không chứa đối tượng JSON nào. Hãy trả lại **chỉ** một đối tượng JSON "
+        "hợp lệ đúng lược đồ đã nêu, bắt đầu bằng `{` và kết thúc bằng `}`, "
+        "không kèm lời dẫn, không kèm giải thích."
+    )
+
+
 def retry_instruction(error_text: str) -> str:
     return (
         "Kết quả trước không đúng lược đồ JSON yêu cầu. Các lỗi cụ thể:\n"

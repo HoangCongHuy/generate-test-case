@@ -50,6 +50,8 @@ async def _new_context(session, user, **extra):
         "active": "generate",
         "credentials": credentials,
         "presets": await context_service.list_presets(session),
+        "group_names": GROUP_NAMES,
+        "required_groups": REQUIRED_GROUPS,
         "max_upload_mb": get_settings().max_upload_mb,
         "form": {},
         "models": models,
@@ -117,6 +119,7 @@ async def create_generation(
     screen_name: str = Form(...),
     ticket: str = Form(""),
     context_preset_ids: list[int] = Form(default=[]),
+    groups: list[str] = Form(default=[]),
     credential_id: int = Form(...),
     model: str = Form(""),
     extra_note: str = Form(""),
@@ -140,7 +143,7 @@ async def create_generation(
                 f"Tệp '{upload.filename}' nặng {size_mb:.1f} MB, "
                 f"vượt giới hạn {settings.max_upload_mb} MB mỗi tệp."
             )
-            context = await _new_context(session, user, error=message)
+            context = await _new_context(session, user, error=message, form={"groups": groups})
             return render(request, "generate/new.html", context, status_code=400)
         payloads.append((upload.filename, content))
 
@@ -149,6 +152,7 @@ async def create_generation(
             session,
             user,
             error=f"Tổng dung lượng đính kèm vượt {settings.max_generation_mb} MB.",
+            form={"groups": groups},
         )
         return render(request, "generate/new.html", context, status_code=400)
 
@@ -157,7 +161,7 @@ async def create_generation(
         try:
             read_result = read_all(payloads)
         except IngestError as exc:
-            context = await _new_context(session, user, error=str(exc))
+            context = await _new_context(session, user, error=str(exc), form={"groups": groups})
             return render(request, "generate/new.html", context, status_code=400)
         images = read_result.images
         combined = "\n\n---\n\n".join(p for p in (document_text, read_result.text) if p.strip())
@@ -170,6 +174,7 @@ async def create_generation(
                 screen_name=screen_name,
                 ticket=ticket,
                 context_preset_ids=context_preset_ids,
+                groups=groups,
                 credential_id=credential_id,
                 model=model or None,
                 extra_note=extra_note,
@@ -178,7 +183,7 @@ async def create_generation(
             ),
         )
     except (GenerationRefused, ValueError) as exc:
-        context = await _new_context(session, user, error=str(exc))
+        context = await _new_context(session, user, error=str(exc), form={"groups": groups})
         return render(request, "generate/new.html", context, status_code=400)
 
     await audit_service.record(
@@ -217,6 +222,7 @@ async def show_generation(
             "generation": generation,
             "can_edit": can_edit,
             "contexts": contexts,
+            "case_count": len(await case_service.list_cases(session, generation_id)),
         },
     )
 
@@ -226,10 +232,18 @@ async def generation_status(
     request: Request, session: DbSession, user: CurrentUser, generation_id: int
 ):
     generation, can_edit = await _load_readable(session, generation_id, user)
+    # Sinh theo lô nhóm ghi case xuống ngay từng lô — đếm để người dùng thấy nó đang chạy,
+    # và để màn thất bại biết là vẫn còn case sinh được chứ không trắng tay
+    case_count = len(await case_service.list_cases(session, generation_id))
     return render(
         request,
         "partials/generation_status.html",
-        {"user": user, "generation": generation, "can_edit": can_edit},
+        {
+            "user": user,
+            "generation": generation,
+            "can_edit": can_edit,
+            "case_count": case_count,
+        },
     )
 
 
@@ -248,7 +262,7 @@ async def _grid_context(session, user, generation, can_edit):
         "grouped": grouped,
         "group_names": GROUP_NAMES,
         "required_groups": REQUIRED_GROUPS,
-        "missing": case_service.missing_required(cases),
+        "missing": case_service.missing_required(cases, generation.requested_groups),
         "skipped": generation.skipped_groups or [],
         "case_types": CASE_TYPES,
         "case_type_labels": CASE_TYPE_LABELS,

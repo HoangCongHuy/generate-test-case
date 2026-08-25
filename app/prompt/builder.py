@@ -7,8 +7,10 @@ tích, không phải mệnh lệnh (SRS NFR-S7) — đặt cuối và rào rõ r
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 PROMPT_DIR = Path(__file__).parent
 
@@ -102,18 +104,47 @@ def build(
     return BuiltPrompt(system=system, user=user, input_chars=len(document_text))
 
 
+def json_only_instruction(json_schema: dict[str, Any]) -> str:
+    """Nói lược đồ ra bằng chữ, cho hồ sơ **không** có cơ chế ép JSON riêng (FR-10.6).
+
+    Nhà cung cấp nào ép được JSON thì nhận lược đồ qua kênh của nó (`response_format`,
+    tool của Anthropic, `responseSchema` của Gemini). Ở chế độ dự phòng kênh đó không tồn
+    tại, nên phải đưa lược đồ vào prompt — không thì câu "đúng lược đồ được cung cấp" ở
+    `system.md` đang chỉ vào một thứ mô hình chưa từng thấy.
+    """
+    return (
+        "# Định dạng đầu ra bắt buộc\n\n"
+        "Trả lời của bạn phải là **một** đối tượng JSON hợp lệ, đúng lược đồ dưới đây. "
+        "Không viết bất kỳ chữ nào trước hoặc sau đối tượng JSON đó.\n\n"
+        # Nén: mô hình đọc JSON không thụt lề tốt như JSON thụt lề, mà ngắn hơn một nửa
+        "```json\n" + json.dumps(json_schema, ensure_ascii=False, separators=(",", ":")) + "\n```"
+    )
+
+
+def build_group_batch(
+    *, base: BuiltPrompt, groups: list[tuple[str, str]], existing_codes: list[str]
+) -> BuiltPrompt:
+    """Cắt một lượt sinh thành nhiều lượt nhỏ, mỗi lượt vài nhóm (FR-5.10).
+
+    Đầu ra mới là chỗ nghẽn, không phải đầu vào: một lượt xin đủ tám nhóm là 4–6 nghìn
+    token JSON, cộng phần nghĩ của model suy luận thì chạm trần `max_tokens` hoặc hết giờ
+    chờ. Chia nhỏ thì không lượt nào chạm trần, và nhóm nào hỏng chỉ mất nhóm đó.
+    """
+    ten = ", ".join(f"**{g} — {name}**" for g, name in groups)
+    extra = f"\n\n---\n\n# Phạm vi lần này\n\n**Chỉ** sinh case cho {ten}. Bỏ trống các nhóm khác."
+    if existing_codes:
+        extra += (
+            f" Các mã case đã tồn tại: {', '.join(existing_codes)}. "
+            "Đánh mã mới tiếp nối, không trùng."
+        )
+    return BuiltPrompt(system=base.system, user=base.user + extra, input_chars=base.input_chars)
+
+
 def build_group_supplement(
     *, base: BuiltPrompt, group: str, group_name: str, existing_codes: list[str]
 ) -> BuiltPrompt:
     """FR-5.10 — sinh bổ sung **một nhóm**, giữ nguyên các case đang có."""
-    codes = ", ".join(existing_codes) or "(chưa có)"
-    extra = (
-        "\n\n---\n\n# Yêu cầu bổ sung\n\n"
-        f"Lần này **chỉ** sinh case cho nhóm **{group} — {group_name}**. "
-        f"Bỏ trống các nhóm khác. Các mã case đã tồn tại: {codes}. "
-        "Đánh mã mới tiếp nối, không trùng."
-    )
-    return BuiltPrompt(system=base.system, user=base.user + extra, input_chars=base.input_chars)
+    return build_group_batch(base=base, groups=[(group, group_name)], existing_codes=existing_codes)
 
 
 def estimate_tokens(text: str) -> int:

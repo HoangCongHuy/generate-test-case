@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -23,12 +25,21 @@ from app.models.uploaded_file import UploadedFile
 from app.models.user import User
 from app.prompt import builder
 from app.providers import json_coercion, registry
-from app.providers.base import GenerateRequest, ImageBlock, LLMError
+from app.providers.base import (
+    GenerateRequest,
+    ImageBlock,
+    LLMError,
+    ModelCapabilities,
+    TokenUsage,
+)
 from app.providers.url_guard import UrlBlocked
-from app.schemas.case import caseset_json_schema
+from app.schemas.case import GROUP_NAMES, CaseSet, SkippedGroup, caseset_json_schema
 from app.services import case_service, context_service, credential_service, host_service
 
 log = get_logger("generation")
+
+TRANSIENT_TRIES = 2
+TRANSIENT_BACKOFF_S = 3.0
 
 MAX_DOC_CHARS = 120_000
 
@@ -39,6 +50,7 @@ class GenerationInput:
     ticket: str | None
     context_preset_ids: list[int]
     credential_id: int
+    groups: list[str]
     model: str | None
     extra_note: str | None
     document_text: str
@@ -53,6 +65,12 @@ async def create(session: AsyncSession, user: User, data: GenerationInput) -> Ge
     if not data.document_text.strip():
         raise GenerationRefused(
             "Chưa có tài liệu nghiệp vụ. Dán nội dung hoặc đính kèm tệp trước khi sinh."
+        )
+
+    groups = [g for g in sorted(GROUP_NAMES) if g in set(data.groups)]
+    if not groups:
+        raise GenerationRefused(
+            "Chưa chọn nhóm testcase nào. Chọn ít nhất một nhóm A–H trước khi sinh."
         )
 
     credential = await credential_service.get_owned(session, data.credential_id, user.id)
@@ -85,6 +103,7 @@ async def create(session: AsyncSession, user: User, data: GenerationInput) -> Ge
             "endpoint_host": _host_of(profile.endpoint_url or credential.base_url or ""),
         },
         model=model,
+        requested_groups=groups,
         input_text=fitted.text,
         input_chars=len(fitted.text),
         is_summarized=fitted.was_truncated,
@@ -183,7 +202,7 @@ async def _do_generate(
         return
 
     prompt = await build_prompt(session, generation, image_count=len(images))
-    provider, capabilities = await _build_provider(session, generation)
+    provider, capabilities, runtime = await _build_provider(session, generation)
 
     log.info(
         "generation.started",
@@ -195,15 +214,26 @@ async def _do_generate(
         image_count=len(images),
     )
 
-    usable_images = images if capabilities.supports_vision else []
-    request = GenerateRequest(
-        system=prompt.system,
-        user=prompt.user,
-        json_schema=caseset_json_schema(),
-        images=usable_images,
-    )
-
-    case_set, usage, attempts = await _call_with_retry(provider, request, generation)
+    batch_error: LLMError | None = None
+    if runtime.groups_per_call:
+        case_set, usage, attempts, batch_error = await _generate_by_batches(
+            session, generation, provider, prompt, capabilities, images, runtime
+        )
+    else:
+        wanted = _requested_groups(generation)
+        scoped = prompt
+        if len(wanted) < len(GROUP_NAMES):
+            scoped = builder.build_group_batch(
+                base=prompt,
+                groups=[(g, GROUP_NAMES[g]) for g in wanted],
+                existing_codes=[],
+            )
+        request = _build_request(scoped, capabilities, images, runtime.max_tokens)
+        case_set, usage, attempts = await _call_with_retry(provider, request, generation)
+        # Mô hình hay sinh lấn sang nhóm không được xin
+        case_set.cases = [c for c in case_set.cases if c.group in wanted]
+        case_set.renumber()
+        await case_service.replace_all(session, generation, case_set)
 
     generation.original_caseset_json = case_set.model_dump(mode="json")
     generation.general_preconditions = list(case_set.general_preconditions)
@@ -212,11 +242,17 @@ async def _do_generate(
     generation.token_in = usage.token_in
     generation.token_out = usage.token_out
     generation.attempt_count = attempts
-    generation.status = "done"
+    hong_sach = batch_error is not None and not case_set.cases
+    generation.status = "failed" if hong_sach else "done"
     generation.finished_at = datetime.now(UTC)
     generation.duration_ms = int((time.perf_counter() - started) * 1000)
 
-    await case_service.replace_all(session, generation, case_set)
+    if hong_sach:
+        # Hỏng sạch mọi lô. Ghi phần đã biết — nhất là lý do của từng nhóm — rồi mới ném lên,
+        # vì `run()` mở phiên khác để đánh dấu thất bại, phiên này không commit là mất trắng.
+        await session.commit()
+        raise batch_error
+
     log.info(
         "generation.finished",
         generation_id=generation.id,
@@ -279,7 +315,165 @@ async def _build_provider(session: AsyncSession, generation: Generation):
         raise LLMError(str(exc), kind="url_blocked") from exc
     except registry.ProviderConfigError as exc:
         raise LLMError(str(exc), kind="config") from exc
-    return provider, provider.capabilities
+    return (
+        provider,
+        provider.capabilities,
+        _ProfileRuntime(profile.max_tokens, profile.groups_per_call),
+    )
+
+
+@dataclass(slots=True)
+class _ProfileRuntime:
+    """Hai thiết lập của hồ sơ mà tầng gọi mô hình cần biết."""
+
+    max_tokens: int
+    groups_per_call: int
+
+
+def _requested_groups(generation: Generation) -> list[str]:
+    """Nhóm người dùng đã chọn ở màn sinh; lần sinh cũ không có thì coi như cả tám."""
+    chosen = {str(g) for g in (generation.requested_groups or [])}
+    return [g for g in sorted(GROUP_NAMES) if g in chosen] or sorted(GROUP_NAMES)
+
+
+def _group_batches(size: int, groups: list[str]) -> list[list[tuple[str, str]]]:
+    named = [(g, GROUP_NAMES[g]) for g in groups]
+    return [named[i : i + size] for i in range(0, len(named), size)]
+
+
+async def _generate_by_batches(
+    session: AsyncSession,
+    generation: Generation,
+    provider,
+    prompt: builder.BuiltPrompt,
+    capabilities: ModelCapabilities,
+    images: list[ImageBlock],
+    runtime: _ProfileRuntime,
+):
+    """Sinh từng lô nhóm, ghi xuống CSDL ngay sau mỗi lô (FR-5.10).
+
+    Ghi ngay chứ không gom tới cuối: lô sau hỏng thì các nhóm đã sinh vẫn còn, và trang kết
+    quả đang hỏi lại mỗi 2 giây sẽ đếm được case tăng dần thay vì nhìn spinner suốt.
+    """
+    merged = CaseSet(screen_name=generation.screen_name, ticket=generation.ticket)
+    token_in = token_out = 0
+    attempts = 0
+    last_error: LLMError | None = None
+
+    for batch in _group_batches(runtime.groups_per_call, _requested_groups(generation)):
+        wanted = {group for group, _ in batch}
+        sub = builder.build_group_batch(
+            base=prompt, groups=batch, existing_codes=[c.code for c in merged.cases]
+        )
+        request = _build_request(sub, capabilities, images, runtime.max_tokens)
+        try:
+            case_set, usage, tries = await _call_with_retry(provider, request, generation)
+        except LLMError as exc:
+            # Một lô hỏng không được kéo theo những nhóm đã sinh xong
+            log.warning(
+                "generation.batch_failed",
+                groups="".join(sorted(wanted)),
+                error_kind=exc.kind,
+                message=exc.friendly,
+            )
+            last_error = exc
+            merged.skipped_groups.extend(
+                SkippedGroup(group=group, reason=f"Lỗi khi sinh: {exc.friendly}")
+                for group in sorted(wanted)
+            )
+            continue
+
+        attempts += tries
+        token_in += usage.token_in or 0
+        token_out += usage.token_out or 0
+
+        # Mô hình hay trả lấn sang nhóm khác — chỉ nhận đúng nhóm đã xin
+        added = [c for c in case_set.cases if c.group in wanted]
+        merged.cases.extend(added)
+        merged.skipped_groups.extend(s for s in case_set.skipped_groups if s.group in wanted)
+        for pre in case_set.general_preconditions:
+            if pre not in merged.general_preconditions:
+                merged.general_preconditions.append(pre)
+        for err in case_set.error_messages:
+            if all((err.field, err.message) != (e.field, e.message) for e in merged.error_messages):
+                merged.error_messages.append(err)
+
+        await case_service.append_cases(session, generation, added)
+        await session.commit()
+        log.info(
+            "generation.batch_done",
+            generation_id=generation.id,
+            groups="".join(sorted(wanted)),
+            case_count=len(added),
+        )
+
+    return merged, TokenUsage(token_in, token_out), max(attempts, 1), last_error
+
+
+def _build_request(
+    prompt: builder.BuiltPrompt,
+    capabilities: ModelCapabilities,
+    images: list[ImageBlock],
+    max_tokens: int = 16000,
+) -> GenerateRequest:
+    """Hồ sơ không ép được JSON thì lược đồ phải đi bằng đường prompt (FR-10.6).
+
+    `system.md` bảo mô hình trả về "đúng lược đồ được cung cấp"; hồ sơ có `response_format`
+    hay tool thì lược đồ đi kênh đó, còn hồ sơ dự phòng mà không chèn vào prompt thì mô
+    hình không hề thấy lược đồ nào và trả về văn xuôi.
+    """
+    schema = caseset_json_schema()
+    user = prompt.user
+    if not capabilities.supports_json_schema:
+        user += "\n\n---\n\n" + builder.json_only_instruction(schema)
+    return GenerateRequest(
+        system=prompt.system,
+        user=user,
+        json_schema=schema,
+        images=images if capabilities.supports_vision else [],
+        max_tokens=max_tokens,
+    )
+
+
+def _with_instruction(request: GenerateRequest, instruction: str) -> GenerateRequest:
+    """Giữ nguyên mọi thứ, chỉ nối thêm chỉ dẫn sửa lỗi cho lần thử lại."""
+    return GenerateRequest(
+        system=request.system,
+        user=request.user + "\n\n" + instruction,
+        json_schema=request.json_schema,
+        images=request.images,
+        max_tokens=request.max_tokens,
+        temperature=request.temperature,
+    )
+
+
+async def _generate_once(provider, request: GenerateRequest):
+    """Thử lại khi lỗi thuộc về đường truyền, không thuộc về prompt.
+
+    5xx và đứt mạng không phải lỗi của nội dung gửi đi, nên không được tiêu mất lượt thử
+    lại dành cho JSON sai lược đồ (FR-5.3) — đó là lý do vòng này nằm tách khỏi vòng kia.
+    `httpx` được bắt ở đây vì không nhà cung cấp nào gói lỗi mạng lại: để nguyên thì người
+    dùng chỉ thấy "Sinh testcase thất bại." kèm tên lớp ngoại lệ tiếng Anh.
+    """
+    for try_no in range(1, TRANSIENT_TRIES + 1):
+        try:
+            return await provider.generate(request)
+        except httpx.HTTPError as exc:
+            last = LLMError(f"Không gọi được nhà cung cấp: {exc}", raw=repr(exc), kind="network")
+        except LLMError as exc:
+            if not exc.http_status or exc.http_status < 500:
+                raise
+            last = exc
+        if try_no >= TRANSIENT_TRIES:
+            raise last
+        log.warning(
+            "generation.transient_retry",
+            try_no=try_no,
+            kind=last.kind,
+            http_status=last.http_status,
+        )
+        await asyncio.sleep(TRANSIENT_BACKOFF_S)
+    raise AssertionError("không tới được")  # pragma: no cover
 
 
 async def _call_with_retry(provider, request: GenerateRequest, generation: Generation):
@@ -292,15 +486,23 @@ async def _call_with_retry(provider, request: GenerateRequest, generation: Gener
         attempt += 1
         call_started = time.perf_counter()
         try:
-            payload, usage = await provider.generate(current)
+            payload, usage = await _generate_once(provider, current)
         except LLMError as exc:
-            if exc.kind == "text_payload":
-                # Hồ sơ không ép được JSON → chế độ dự phòng (FR-10.6)
-                payload, usage = json_coercion.extract_json(exc.raw), _empty_usage()
-            elif exc.kind == "not_json":
-                payload, usage = json_coercion.extract_json(exc.raw), _empty_usage()
-            else:
+            if exc.kind not in ("text_payload", "not_json"):
                 raise
+            # Hồ sơ không ép được JSON → chế độ dự phòng (FR-10.6)
+            try:
+                payload, usage = json_coercion.extract_json(exc.raw), _empty_usage()
+            except ValueError as coerce_exc:
+                log.warning("generation.no_json_block", attempt=attempt)
+                if attempt >= 2:
+                    raise LLMError(
+                        f"{coerce_exc} Nguyên văn phản hồi của mô hình ở bên dưới.",
+                        raw=exc.raw,
+                        kind="not_json",
+                    ) from coerce_exc
+                current = _with_instruction(current, json_coercion.json_only_reminder())
+                continue
 
         log.info(
             "generation.llm_call",
@@ -331,14 +533,7 @@ async def _call_with_retry(provider, request: GenerateRequest, generation: Gener
                     raw=last_raw,
                     error_path=detail,
                 ) from exc
-            current = GenerateRequest(
-                system=current.system,
-                user=current.user + "\n\n" + json_coercion.retry_instruction(detail),
-                json_schema=current.json_schema,
-                images=current.images,
-                max_tokens=current.max_tokens,
-                temperature=current.temperature,
-            )
+            current = _with_instruction(current, json_coercion.retry_instruction(detail))
             continue
 
         if not case_set.screen_name:
@@ -351,9 +546,7 @@ async def _call_with_retry(provider, request: GenerateRequest, generation: Gener
     raise LLMError("Không lấy được kết quả hợp lệ từ mô hình.")
 
 
-def _empty_usage():
-    from app.providers.base import TokenUsage
-
+def _empty_usage() -> TokenUsage:
     return TokenUsage()
 
 
@@ -466,11 +659,9 @@ async def regenerate_group(
             group_name=GROUP_NAMES.get(group, ""),
             existing_codes=[c.case_code for c in existing],
         )
-        provider, _ = await _build_provider(session, generation)
+        provider, capabilities, runtime = await _build_provider(session, generation)
 
-        request = GenerateRequest(
-            system=prompt.system, user=prompt.user, json_schema=caseset_json_schema()
-        )
+        request = _build_request(prompt, capabilities, [], runtime.max_tokens)
         case_set, usage, _ = await _call_with_retry(provider, request, generation)
 
         wanted = [c for c in case_set.cases if c.group == group]

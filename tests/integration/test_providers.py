@@ -92,6 +92,58 @@ async def test_openai_dung_json_schema() -> None:
 
 
 @respx.mock
+async def test_openai_noi_dung_rong_giu_nguyen_van_phan_hoi() -> None:
+    """Gateway hay trả `content` rỗng và để chữ ở `reasoning_content` (FR-10.12)."""
+    respx.post("https://opencode.ai/zen/go/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "", "reasoning_content": "đang nghĩ..."}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 0},
+            },
+        )
+    )
+    provider = OpenAIProvider(
+        api_key="oc-test",
+        model="glm-5.3",
+        base_url="https://opencode.ai/zen/go/v1",
+        supports_json_schema=False,
+    )
+    with pytest.raises(LLMError) as bat:
+        await provider.generate(_request())
+    assert "rỗng" in bat.value.friendly
+    assert "reasoning_content" in bat.value.raw
+
+
+@respx.mock
+async def test_openai_het_han_muc_token_thi_noi_ro_la_het_han_muc() -> None:
+    """Model suy luận tiêu hết `max_tokens` vào phần nghĩ, `content` rỗng (FR-10.12)."""
+    respx.post("https://opencode.ai/zen/go/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {"content": "", "reasoning_content": "nghĩ rất dài..."},
+                    }
+                ],
+                "usage": {"prompt_tokens": 5000, "completion_tokens": 16000},
+            },
+        )
+    )
+    provider = OpenAIProvider(
+        api_key="oc-test",
+        model="deepseek-v4-flash",
+        base_url="https://opencode.ai/zen/go/v1",
+        supports_json_schema=False,
+    )
+    with pytest.raises(LLMError) as bat:
+        await provider.generate(_request())
+    assert "hết hạn mức token" in bat.value.friendly
+
+
+@respx.mock
 async def test_openai_compatible_M2_dung_base_url_nguoi_dung_nhap() -> None:
     respx.post("https://llm.noi-bo.vn/v1/chat/completions").mock(
         return_value=httpx.Response(
@@ -216,3 +268,50 @@ async def test_loi_het_han_muc_hien_bang_tieng_viet() -> None:
         await provider.generate(_request())
     assert "hết hạn mức" in exc.value.friendly
     assert "rate limit" in exc.value.raw  # nguyên văn vẫn còn ở phần chi tiết
+
+
+@respx.mock
+async def test_opencode_go_di_qua_chat_completions() -> None:
+    """Gateway OpenCode Go: cùng lớp `OpenAIProvider`, chỉ khác base URL."""
+    route = respx.post("https://opencode.ai/zen/go/v1/chat/completions").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": json.dumps(PAYLOAD)}}],
+                "usage": {"prompt_tokens": 30, "completion_tokens": 40},
+            },
+        )
+    )
+    provider = OpenAIProvider(
+        api_key="oc-test", model="deepseek-v4-pro", base_url="https://opencode.ai/zen/go/v1"
+    )
+    payload, usage = await provider.generate(_request())
+    _assert_valid(payload)
+    assert usage.token_out == 40
+    assert route.calls[0].request.headers["authorization"] == "Bearer oc-test"
+
+
+@respx.mock
+async def test_opencode_zen_claude_dung_messages_nhung_xac_thuc_bearer() -> None:
+    """Zen nói giao thức Messages của Anthropic nhưng nhận key kiểu OpenAI."""
+    route = respx.post("https://opencode.ai/zen/v1/messages").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "content": [{"type": "tool_use", "name": "tra_ve_bo_testcase", "input": PAYLOAD}],
+                "usage": {"input_tokens": 7, "output_tokens": 8},
+            },
+        )
+    )
+    provider = AnthropicProvider(
+        api_key="oc-test",
+        model="claude-sonnet-5",
+        base_url="https://opencode.ai/zen",
+        auth_style="bearer",
+    )
+    payload, usage = await provider.generate(_request())
+    _assert_valid(payload)
+    assert usage.token_in == 7
+    headers = route.calls[0].request.headers
+    assert headers["authorization"] == "Bearer oc-test"
+    assert "x-api-key" not in headers

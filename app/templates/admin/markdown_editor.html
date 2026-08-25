@@ -5,6 +5,7 @@
 
 {% if notice %}<div class="alert alert-warning py-2 small">{{ notice }}</div>{% endif %}
 {% if saved %}<div class="alert alert-success py-2 small">Đã lưu thành phiên bản {{ saved }}.</div>{% endif %}
+{% if error %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endif %}
 
 <div class="row g-3">
   {% if presets is defined %}
@@ -13,15 +14,45 @@
       <div class="card-header py-2 fw-semibold">Bộ ngữ cảnh</div>
       <div class="list-group list-group-flush">
         {% for p in presets %}
-        <a class="list-group-item list-group-item-action {% if p.id == current_preset.id %}active{% endif %}"
+        <a class="list-group-item list-group-item-action {% if current_preset and p.id == current_preset.id %}active{% endif %}"
            href="/admin/contexts?preset_id={{ p.id }}">{{ p.name }}</a>
+        {% else %}
+        <div class="list-group-item text-muted small">Chưa có bộ ngữ cảnh nào.</div>
         {% endfor %}
       </div>
+      {% if create_url is defined %}
+      <div class="card-body border-top">
+        <details {% if not presets %}open{% endif %}>
+          <summary class="fw-semibold small" style="cursor:pointer">＋ Tạo bộ ngữ cảnh mới</summary>
+          <form method="post" action="{{ create_url }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="new_name">Tên</label>
+              <input class="form-control form-control-sm" id="new_name" name="name" required
+                     placeholder="VD: Ngữ cảnh VLXP">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="new_desc">Mô tả (tuỳ chọn)</label>
+              <input class="form-control form-control-sm" id="new_desc" name="description">
+            </div>
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="new_content">Nội dung markdown ban đầu</label>
+              <textarea class="form-control form-control-sm font-monospace" id="new_content"
+                        name="content_md" rows="4"></textarea>
+            </div>
+            <button class="btn btn-sm btn-success w-100">Tạo</button>
+          </form>
+        </details>
+      </div>
+      {% endif %}
     </div>
   </div>
   {% endif %}
 
   <div class="{% if presets is defined %}col-lg-9{% else %}col-12{% endif %}">
+      {% if presets is defined and not current_preset %}
+      <div class="alert alert-info">Chưa chọn bộ ngữ cảnh. Chọn ở cột trái, hoặc tạo mới bằng nút “＋ Tạo bộ ngữ cảnh mới”.</div>
+      {% else %}
     <form method="post" class="card shadow-sm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       {% if current_preset is defined and current_preset %}
@@ -71,6 +102,7 @@
       </div>
     </details>
     {% endif %}
+      {% endif %}
   </div>
 </div>
 {% endblock %}

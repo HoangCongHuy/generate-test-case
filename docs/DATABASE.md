@@ -111,7 +111,7 @@ CSDL không cần biết.
 | `owner_user_id` | `bigint` FK → `user` | ✓ | | Chủ sở hữu. **`NULL` = hồ sơ dùng chung** do quản trị tạo (FR-10.8) |
 | `name` | `text` | ✗ | | Tên hiển thị, ví dụ *Qwen nội bộ — phòng CNTT* |
 | `kind` | `text` | ✗ | | `builtin` \| `openai_compatible` \| `custom` |
-| `builtin_code` | `text` | ✓ | | `anthropic` \| `openai` \| `gemini`. Bắt buộc khi `kind = 'builtin'` |
+| `builtin_code` | `text` | ✓ | | `anthropic` \| `openai` \| `gemini` \| `opencode_zen` \| `opencode_go` \| `opencode_zen_claude`. Bắt buộc khi `kind = 'builtin'` |
 | `endpoint_url` | `text` | ✓ | | URL đầy đủ. Bắt buộc khi `kind = 'custom'` (FR-10.2) |
 | `http_method` | `text` | ✗ | `'POST'` | `POST` \| `GET` |
 | `headers_json` | `jsonb` | ✗ | `'[]'` | Mảng `{name, value, is_secret}`. `is_secret = true` → che khi hiển thị và khi ghi log (NFR-S10) |
@@ -126,6 +126,8 @@ CSDL không cần biết.
 | `default_model` | `text` | ✓ | | Model chọn sẵn khi tạo bộ kết nối |
 | `models_json` | `jsonb` | ✗ | `'[]'` | Danh sách model cho ô chọn (FR-2.14). Dùng khi không gọi được API liệt kê — ô chọn không bao giờ được rỗng |
 | `timeout_s` | `integer` | ✗ | `120` | `CHECK BETWEEN 5 AND 600` |
+| `max_tokens` | `integer` | ✗ | `16000` | Hạn mức token cho một lượt sinh. Model suy luận tính cả phần nghĩ vào đây, trần lại khác nhau theo nhà cung cấp — nên để theo hồ sơ (FR-10.6) |
+| `groups_per_call` | `integer` | ✗ | `0` | Số nhóm A–H xin trong một lượt gọi. `0` = cả tám nhóm một lượt; 1–2 cho model nghĩ nhiều để đầu ra mỗi lượt không chạm trần (FR-5.10) |
 | `verify_tls` | `boolean` | ✗ | `true` | Tắt cho gateway nội bộ dùng chứng chỉ tự ký |
 | `is_seeded` | `boolean` | ✗ | `false` | Hồ sơ do hệ thống nạp sẵn: sửa được nhưng **không xoá được** |
 | `created_by` | `bigint` FK → `user` | ✓ | | |
@@ -256,6 +258,7 @@ nằm ở CSDL chứ không phải file `prompt/taxonomy.md` trong image: NFR-M3
 | `is_summarized` | `boolean` | ✗ | `false` | Đầu vào đã bị cắt/tóm tắt vì vượt ngưỡng token (FR-4.9) |
 | `original_caseset_json` | `jsonb` | ✓ | | **Bản gốc mô hình trả về, bất biến.** Không bao giờ `UPDATE` |
 | `general_preconditions` | `jsonb` | ✗ | `'[]'` | Tiền điều kiện chung của cả bộ (FR-5.7) |
+| `requested_groups` | `jsonb` | ✗ | tám nhóm | Nhóm A–H người dùng chọn ở màn sinh (FR-5.12). Lần sinh cũ điền sẵn cả tám nhóm |
 | `skipped_groups` | `jsonb` | ✗ | `'[]'` | `[{group, reason}]` — nhóm bỏ qua kèm lý do (FR-5.4) |
 | `error_messages` | `jsonb` | ✗ | `'[]'` | `[{field, message}]` — bảng tra thông báo lỗi (FR-5.8) |
 | `token_in` | `integer` | ✓ | | |
@@ -519,7 +522,7 @@ Ba lệnh trên chạy bằng cron trên máy chủ, cùng chỗ với việc sa
 | Bộ ngữ cảnh VLXP (SRS Phụ lục C) | Migration Alembic, gắn `is_seeded = true` | Có sẵn ngay sau khi cài, không đợi ai bấm nút (FR-3.2) |
 | Taxonomy A–H (SRS Phụ lục B) | Migration Alembic, `version_no = 1`, `is_current = true` | Không có nó thì không sinh được case nào |
 | Mẫu Excel mặc định | Migration Alembic, `is_builtin = true`, `is_default = true`, `file_path` trỏ vào `app/export/templates/` | SRS Phụ lục D |
-| Ba hồ sơ mô hình gắn sẵn (Anthropic, OpenAI, Gemini) | Migration Alembic, `kind = 'builtin'`, `is_seeded = true` | Người dùng chỉ cần nhập key |
+| Sáu hồ sơ mô hình gắn sẵn (Anthropic, OpenAI, Gemini, OpenCode Zen, OpenCode Go, OpenCode Zen (Claude)) | Migration Alembic, `kind = 'builtin'`, `is_seeded = true` | Người dùng chỉ cần nhập key |
 | `allowed_model_host` | Từ `ALLOWED_MODEL_HOSTS` lúc chạy migration lần đầu | Giữ tương thích với cấu hình đã có, sau đó quản trị sửa trên UI-10 |
 | Tài khoản quản trị đầu tiên | `python -m app.cli create-admin` | **Không** nạp bằng migration: mật khẩu mặc định trong migration là một lỗ hổng đi theo mọi bản cài (FR-1.7) |
 

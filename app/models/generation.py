@@ -28,6 +28,9 @@ if TYPE_CHECKING:  # tham chiếu vòng: chỉ cần cho bộ kiểm kiểu
 STATUSES = ("pending", "running", "done", "failed", "cancelled")
 
 
+_TAT_CA_NHOM = text('\'["A","B","C","D","E","F","G","H"]\'')
+
+
 class Generation(Base, TimestampMixin):
     """Một lần sinh testcase (SRS FR-5, FR-8)."""
 
@@ -77,6 +80,12 @@ class Generation(Base, TimestampMixin):
     input_chars: Mapped[int | None] = mapped_column(Integer)
     is_summarized: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
+    )
+
+    # Nhóm A–H người dùng chọn ở màn sinh (FR-5.12). Lần sinh cũ không có cột này nên
+    # bản di trú điền sẵn cả tám nhóm — đúng với việc lúc đó luôn sinh hết.
+    requested_groups: Mapped[list[Any]] = mapped_column(
+        JsonB, nullable=False, server_default=_TAT_CA_NHOM
     )
 
     # Bốn cột dưới là chỗ ở của lược đồ CaseSet (SRS Phụ lục A)

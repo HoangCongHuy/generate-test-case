@@ -22,7 +22,12 @@ DEFAULT_BASE_URLS = {
     "anthropic": "https://api.anthropic.com",
     "openai": "https://api.openai.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "opencode_zen": "https://opencode.ai/zen/v1",
+    "opencode_go": "https://opencode.ai/zen/go/v1",
+    "opencode_zen_claude": "https://opencode.ai/zen",
 }
+
+OPENAI_COMPATIBLE_BUILTINS = ("opencode_zen", "opencode_go")
 
 
 class ProviderConfigError(ValueError):
@@ -92,6 +97,25 @@ def _build_builtin(
             base_url=base_url,
             timeout_s=profile.timeout_s,
             verify_tls=profile.verify_tls,
+        )
+    if code in OPENAI_COMPATIBLE_BUILTINS:
+        return OpenAIProvider(
+            api_key=api_key,
+            model=model,
+            base_url=base_url,
+            timeout_s=profile.timeout_s,
+            verify_tls=profile.verify_tls,
+            supports_json_schema=profile.supports_json_schema,
+            supports_vision=profile.supports_vision,
+        )
+    if code == "opencode_zen_claude":
+        return AnthropicProvider(
+            api_key=api_key,
+            model=model,
+            base_url=base_url,
+            timeout_s=profile.timeout_s,
+            verify_tls=profile.verify_tls,
+            auth_style="bearer",
         )
     if code == "gemini":
         return GeminiProvider(

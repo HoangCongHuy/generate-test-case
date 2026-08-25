@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -28,22 +28,25 @@ class AnthropicProvider:
         base_url: str = "https://api.anthropic.com",
         timeout_s: int = 120,
         verify_tls: bool = True,
+        auth_style: Literal["x-api-key", "bearer"] = "x-api-key",
     ) -> None:
         self.model = model
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout_s
         self._verify = verify_tls
+        self._auth_style = auth_style
         self.capabilities = ModelCapabilities(
             supports_vision=True, supports_json_schema=True, image_format="anthropic_base64"
         )
 
     def _headers(self) -> dict[str, str]:
-        return {
-            "x-api-key": self._api_key,
-            "anthropic-version": API_VERSION,
-            "content-type": "application/json",
-        }
+        headers = {"anthropic-version": API_VERSION, "content-type": "application/json"}
+        if self._auth_style == "bearer":
+            headers["authorization"] = f"Bearer {self._api_key}"
+        else:
+            headers["x-api-key"] = self._api_key
+        return headers
 
     def _content(self, request: GenerateRequest) -> list[dict[str, Any]]:
         blocks: list[dict[str, Any]] = []

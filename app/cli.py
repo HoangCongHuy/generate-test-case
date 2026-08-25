@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import getpass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +11,7 @@ from sqlalchemy import delete, select
 
 from app.config import get_settings
 from app.db import get_sessionmaker
+from app.eventloop import run
 from app.models.audit_log import AuditLog
 from app.models.uploaded_file import UploadedFile
 from app.services import auth_service, generation_service
@@ -91,13 +91,13 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "create-admin":
-        asyncio.run(create_admin(args.username, args.full_name))
+        run(create_admin(args.username, args.full_name))
     elif args.command == "purge-uploads":
-        asyncio.run(purge_uploads())
+        run(purge_uploads())
     elif args.command == "purge-audit":
-        asyncio.run(purge_audit())
+        run(purge_audit())
     elif args.command == "reap-stale-generations":
-        asyncio.run(reap_stale())
+        run(reap_stale())
 
 
 if __name__ == "__main__":

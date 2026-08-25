@@ -11,6 +11,7 @@
         <div class="fw-semibold">Đang sinh testcase…</div>
         <div class="text-muted small">
           {{ generation.provider_snapshot.get('profile_name', '') }} · {{ generation.model }}
+          {% if case_count %} · đã ghi {{ case_count }} case{% endif %}
         </div>
       </div>
       <form method="post" action="/generations/{{ generation.id }}/cancel">
@@ -30,11 +31,22 @@
         <pre class="bg-light border rounded p-2 mt-2 small" style="max-height:320px;overflow:auto">{{ generation.error_message.split('\n\n', 1)[1] }}</pre>
       </details>
       {% endif %}
+      {% if case_count %}
+      <p class="mb-2 small text-muted">
+        <i class="bi bi-info-circle"></i>
+        Vẫn có <strong>{{ case_count }}</strong> case sinh được trước khi hỏng — chúng nằm ở
+        lưới bên dưới và vẫn sửa, xuất Excel được như thường.
+      </p>
+      {% endif %}
       <div class="mt-3">
         <a class="btn btn-primary btn-sm" href="/">Sửa đầu vào và thử lại</a>
       </div>
     </div>
   </div>
+  {% if case_count %}
+  <div class="mt-3" hx-get="/generations/{{ generation.id }}/grid" hx-trigger="load"
+       hx-swap="outerHTML"></div>
+  {% endif %}
   {% else %}
   <div hx-get="/generations/{{ generation.id }}/grid" hx-trigger="load" hx-swap="outerHTML"></div>
   {% endif %}

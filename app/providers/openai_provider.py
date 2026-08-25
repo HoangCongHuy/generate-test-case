@@ -18,6 +18,18 @@ from app.providers.base import (
 )
 
 
+def _empty_content_message(finish_reason: str | None) -> str:
+    """Nói đúng cái đang xảy ra, vì hai nguyên nhân này chữa bằng hai cách khác hẳn nhau."""
+    if finish_reason == "length":
+        return (
+            "Mô hình dùng hết hạn mức token trước khi kịp trả kết quả (finish_reason=length). "
+            "Model suy luận tính cả phần nghĩ vào hạn mức đó, nên nghĩ xong là hết chỗ để "
+            "viết đáp án. Rút ngắn tài liệu đầu vào, sinh theo từng nhóm, hoặc đổi sang model "
+            "không suy luận."
+        )
+    return "Mô hình trả về nội dung rỗng."
+
+
 class OpenAIProvider:
     """Dùng chung cho OpenAI thật và cho dịch vụ tương thích (Ollama, vLLM, gateway)."""
 
@@ -93,6 +105,15 @@ class OpenAIProvider:
             raise LLMError(
                 "Phản hồi không có nội dung ở vị trí mong đợi.", raw=str(data)[:2000]
             ) from exc
+
+        if content is None or (isinstance(content, str) and not content.strip()):
+            # Gateway hay trả `content` rỗng và để chữ ở `reasoning_content` — giữ nguyên văn
+            # cả phản hồi, nếu không người dùng chỉ thấy "không chứa khối JSON nào".
+            raise LLMError(
+                _empty_content_message(data["choices"][0].get("finish_reason")),
+                raw=json.dumps(data, ensure_ascii=False)[:4000],
+                http_status=response.status_code,
+            )
 
         usage = data.get("usage") or {}
         token_usage = TokenUsage(usage.get("prompt_tokens"), usage.get("completion_tokens"))

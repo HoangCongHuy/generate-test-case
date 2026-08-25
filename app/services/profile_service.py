@@ -94,6 +94,14 @@ def validate(data: dict[str, Any], host_rules: list[HostRule]) -> list[str]:
             except UrlBlocked as exc:
                 errors.append(str(exc))
 
+    max_tokens = data.get("max_tokens")
+    if isinstance(max_tokens, int) and not 256 <= max_tokens <= 200_000:
+        errors.append("Hạn mức token phải nằm trong khoảng 256 đến 200000.")
+
+    per_call = data.get("groups_per_call")
+    if isinstance(per_call, int) and not 0 <= per_call <= 8:
+        errors.append("Số nhóm mỗi lượt phải từ 0 đến 8 (0 nghĩa là sinh một lượt).")
+
     if (
         data.get("auth_mode") in ("header", "query")
         and not (data.get("auth_param_name") or "").strip()
@@ -133,5 +141,7 @@ def export_json(profile: ProviderProfile) -> dict[str, Any]:
         "default_model": profile.default_model,
         "models_json": list(profile.models_json or []),
         "timeout_s": profile.timeout_s,
+        "max_tokens": profile.max_tokens,
+        "groups_per_call": profile.groups_per_call,
         "verify_tls": profile.verify_tls,
     }

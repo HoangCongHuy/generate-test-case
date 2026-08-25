@@ -176,7 +176,7 @@ Quy ước độ ưu tiên: **Bắt buộc** (phải có ở bản 1.0) · **Nê
 | Mã | Yêu cầu | Ưu tiên |
 |---|---|---|
 | FR-2.1 | Mỗi người dùng khai báo được nhiều bộ thông tin kết nối, mỗi bộ gồm: nhà cung cấp, API key, base URL (nếu là loại tương thích OpenAI), tên hiển thị | Bắt buộc |
-| FR-2.2 | Hỗ trợ 5 loại nhà cung cấp: **Anthropic (Claude)**, **OpenAI**, **Google (Gemini)**, **OpenAI-compatible** (nhập base URL tự do), **Tuỳ chỉnh** (người dùng tự khai báo điểm cuối — chi tiết ở FR-10) | Bắt buộc |
+| FR-2.2 | Hỗ trợ 5 loại nhà cung cấp: **Anthropic (Claude)**, **OpenAI**, **Google (Gemini)**, **OpenAI-compatible** (nhập base URL tự do), **Tuỳ chỉnh** (người dùng tự khai báo điểm cuối — chi tiết ở FR-10). Gateway **OpenCode Zen / OpenCode Go** gắn sẵn ở M1 vì tương thích OpenAI, chỉ khác base URL | Bắt buộc |
 | FR-2.3 | API key được **mã hoá khi lưu**; khoá mã hoá lấy từ biến môi trường của máy chủ | Bắt buộc |
 | FR-2.4 | API key **không bao giờ** được ghi ra log, không trả về client dạng rõ; giao diện chỉ hiển thị dạng che | Bắt buộc |
 | FR-2.5 | Người dùng chỉ xem/sửa/xoá được key của chính mình; quản trị **cũng không** đọc được key của người khác | Bắt buộc |
@@ -237,6 +237,7 @@ vì hệ thống không đọc mã nguồn.
 | FR-5.8 | Sinh kèm **Bảng tra thông báo lỗi** tổng hợp các chuỗi lỗi được nhắc trong tài liệu | Nên có |
 | FR-5.9 | Hiển thị tiến trình theo dòng (streaming), hoặc tối thiểu là chỉ báo đang chạy có thể huỷ | Nên có |
 | FR-5.10 | "Sinh thêm case cho nhóm X" — chỉ sinh bổ sung một nhóm, giữ nguyên các case đang có | Nên có |
+| FR-5.12 | Màn sinh testcase cho **chọn nhóm A–H cần sinh** (chọn nhiều, bắt buộc chọn ít nhất một). Nhóm không chọn thì không gọi mô hình cho nhóm đó và cũng không bị tính là thiếu ở dải cảnh báo | Bắt buộc |
 | FR-5.11 | Lỗi từ nhà cung cấp (hết hạn mức, key sai, model không tồn tại) hiển thị bằng tiếng Việt dễ hiểu, giữ mã lỗi gốc ở phần chi tiết | Bắt buộc |
 
 ### 3.6. FR-6 — Lưới xem và sửa testcase
@@ -304,7 +305,7 @@ Ba mức tuỳ biến, tăng dần; người dùng chọn mức thấp nhất đ
 
 | Mức | Tên | Người dùng khai báo | Dùng khi |
 |---|---|---|---|
-| **M1** | Nhà cung cấp gắn sẵn | Chọn nhà cung cấp + API key + chọn/nhập tên model | Claude, GPT, Gemini |
+| **M1** | Nhà cung cấp gắn sẵn | Chọn nhà cung cấp + API key + chọn/nhập tên model | Claude, GPT, Gemini, OpenCode Zen, OpenCode Go |
 | **M2** | Tương thích OpenAI | Thêm base URL + tên model tự do | Ollama, vLLM, LM Studio, OpenRouter, gateway nội bộ theo chuẩn OpenAI |
 | **M3** | Điểm cuối tuỳ chỉnh | URL đầy đủ, header, mẫu payload, đường dẫn lấy kết quả | API nội bộ không theo chuẩn nào |
 

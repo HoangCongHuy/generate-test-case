@@ -50,10 +50,14 @@ def group_counts(cases: list[GenerationCase]) -> dict[str, int]:
     return counts
 
 
-def missing_required(cases: list[GenerationCase]) -> list[str]:
-    """Nhóm bắt buộc không có case nào → dải cảnh báo đỏ (SRS FR-6.9)."""
+def missing_required(cases: list[GenerationCase], requested: list[str] | None = None) -> list[str]:
+    """Nhóm bắt buộc không có case nào → dải cảnh báo đỏ (SRS FR-6.9).
+
+    Nhóm người dùng cố tình không chọn ở màn sinh thì không phải là thiếu sót (FR-5.12).
+    """
     counts = group_counts(cases)
-    return [g for g in REQUIRED_GROUPS if not counts.get(g)]
+    wanted = {str(g) for g in requested} if requested else set(REQUIRED_GROUPS)
+    return [g for g in REQUIRED_GROUPS if g in wanted and not counts.get(g)]
 
 
 async def replace_all(
