@@ -39,6 +39,7 @@ def _generation() -> SimpleNamespace:
         model="glm-5.3",
         screen_name="Sửa danh mục",
         ticket=None,
+        style_profile="default",
     )
 
 

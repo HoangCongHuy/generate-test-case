@@ -71,6 +71,11 @@ class GenerationCase(Base, TimestampMixin):
     priority: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default=text("'Trung bình'")
     )
+    # Vị trí trong cây UI (phong cách VLXP). Writer chèn dòng tiêu đề
+    # khi giá trị này đổi giữa hai case liền nhau (DEV-TCGEN-003).
+    section: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("''"), default=""
+    )
     is_edited: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     is_user_added: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")

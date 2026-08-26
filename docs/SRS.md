@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Mã tài liệu** | SRS-TCGEN-001 |
-| **Phiên bản** | 1.4 |
+| **Phiên bản** | 1.5 |
 | **Ngày lập** | 2026-08-22 |
-| **Ngày cập nhật** | 2026-08-24 |
+| **Ngày cập nhật** | 2026-08-27 |
 | **Trạng thái** | Bản thảo — chờ duyệt |
 | **Phạm vi áp dụng** | Nội bộ |
 
@@ -870,6 +870,22 @@ python scripts/build_default_template.py     # ghi đè app/export/templates/mau
 Kiểm thử `tests/unit/test_default_template.py` phải khẳng định: dòng tiêu đề dò được đúng ở dòng 5,
 đủ 12 cột đúng tên và đúng thứ tự, ba ô chọn còn hiệu lực, và trang `DanhMuc` vẫn ở trạng thái ẩn.
 
+### E.8. Profile mẫu thứ hai — VLXP (DEV-TCGEN-003)
+
+Khi lần sinh chọn `style_profile = "vlxp"`, hệ thống dùng **mẫu thứ hai** (không thay mẫu 12 cột
+chuẩn ở trên): `app/export/templates/mau-testcase-vlxp.xlsx`, sinh lại bằng
+`scripts/build_vlxp_template.py`, ghi bằng `app/export/excel_writer_vlxp.py`.
+
+Khác biệt cốt lõi so với mẫu mặc định:
+
+- **Bộ cột**: Mã THKT · Mục đích · Tiền điều kiện · Bước · Kỳ vọng · Lần 1/2/3 (Chrome) · KQ hiện
+  tại · Mã lỗi · Ghi chú. Bỏ STT/Nhóm/Dữ liệu/Loại/Độ ưu tiên (dữ liệu vẫn còn trong CaseSet, chỉ
+  không xuất).
+- **Khối thống kê** dòng 4–7 là công thức COUNTIF/COUNTA sống (P/F/PE/Tổng).
+- **Mã case** là **công thức** `<prefix><n>` (tiền tố ở ô `B3`), tự bỏ qua dòng section.
+- **Dòng section** chèn theo `TestCase.section` (cây thành phần), không có mã/lượt chạy.
+- Là builtin thứ hai tham chiếu theo đường dẫn, **không** đặt `is_default` (giữ FR-7.6/7.11).
+
 ---
 
 ## Phụ lục — Lịch sử sửa đổi
@@ -881,3 +897,4 @@ Kiểm thử `tests/unit/test_default_template.py` phải khẳng định: dòng
 | 1.2 | 2026-08-24 | Mẫu Excel mặc định: viết lại FR-7.6, thêm FR-7.11..7.13, thêm Phụ lục D, bổ sung `sheet_name`/`is_builtin` cho bảng `excel_template`, siết lại AC-F4 và RR-01; §5 trỏ sang `docs/DATABASE.md`, §6.1 trỏ sang `docs/UI.md` | |
 | 1.4 | 2026-08-25 | Ô chọn model thay ô nhập tự do cho nhà cung cấp gắn sẵn (viết lại FR-2.7, thêm FR-2.14, cột `models_json`); cho chọn **nhiều** bộ ngữ cảnh một lần sinh (viết lại FR-3.3, thêm FR-3.9, bảng `generation_context`); thêm AC-F13, AC-F14 | |
 | 1.3 | 2026-08-24 | Đưa kết luận của DB-TCGEN-001 §13 và UI-TCGEN-001 §12 vào SRS: thêm FR-1.9/1.10, FR-3.7/3.8, FR-8.8, FR-9.6; nâng FR-3.4 lên *Bắt buộc*; viết lại §5 với 5 bảng mới (`context_preset_version`, `taxonomy_version`, `allowed_model_host`, `uploaded_file`, `generation_share`) và các cột còn thiếu của `generation`; thêm UI-03b và UI-11..UI-15; thêm NFR-O6, làm rõ NFR-M3 và NFR-O2; thêm AC-F10..F12, AC-S5, AC-S6 | |
+| 1.5 | 2026-08-27 | Phụ lục D §E.8: profile mẫu thứ hai VLXP (DEV-TCGEN-003) — bộ cột/khối COUNTIF/mã công thức/dòng section, không thay mẫu 12 cột chuẩn | |

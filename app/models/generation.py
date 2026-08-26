@@ -26,6 +26,7 @@ if TYPE_CHECKING:  # tham chiếu vòng: chỉ cần cho bộ kiểm kiểu
     from app.models.generation_case import GenerationCase
 
 STATUSES = ("pending", "running", "done", "failed", "cancelled")
+STYLE_PROFILES = ("default", "vlxp")
 
 
 _TAT_CA_NHOM = text('\'["A","B","C","D","E","F","G","H"]\'')
@@ -39,6 +40,10 @@ class Generation(Base, TimestampMixin):
         CheckConstraint(
             "status IN ('pending','running','done','failed','cancelled')",
             name="ck_generation_status",
+        ),
+        CheckConstraint(
+            "style_profile IN ('default','vlxp')",
+            name="ck_generation_style_profile",
         ),
         Index("ix_generation_user_created", "user_id", text("created_at DESC")),
         Index(
@@ -86,6 +91,14 @@ class Generation(Base, TimestampMixin):
     # bản di trú điền sẵn cả tám nhóm — đúng với việc lúc đó luôn sinh hết.
     requested_groups: Mapped[list[Any]] = mapped_column(
         JsonB, nullable=False, server_default=_TAT_CA_NHOM
+    )
+    # Phong cách đầu ra (DEV-TCGEN-003). 'default' giữ khuôn 12 cột chuẩn; 'vlxp' theo mẫu khách
+    # VLXP (dòng section, mã tự đánh số, kỳ vọng mirror bước). Rẽ nhánh ở prompt/schema/export.
+    style_profile: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default=text("'default'")
+    )
+    case_prefix: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default=text("'TC-'"), default="TC-"
     )
 
     # Bốn cột dưới là chỗ ở của lược đồ CaseSet (SRS Phụ lục A)

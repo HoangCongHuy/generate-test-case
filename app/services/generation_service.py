@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.ingest import chunker
 from app.ingest.router import ReadResult
 from app.logging.setup import get_logger
-from app.models.generation import Generation
+from app.models.generation import STYLE_PROFILES, Generation
 from app.models.generation_context import GenerationContext
 from app.models.generation_share import GenerationShare
 from app.models.uploaded_file import UploadedFile
@@ -55,6 +55,7 @@ class GenerationInput:
     extra_note: str | None
     document_text: str
     read_result: ReadResult | None = None
+    style_profile: str = "default"
 
 
 class GenerationRefused(ValueError):
@@ -72,6 +73,8 @@ async def create(session: AsyncSession, user: User, data: GenerationInput) -> Ge
         raise GenerationRefused(
             "Chưa chọn nhóm testcase nào. Chọn ít nhất một nhóm A–H trước khi sinh."
         )
+
+    style = data.style_profile if data.style_profile in STYLE_PROFILES else "default"
 
     credential = await credential_service.get_owned(session, data.credential_id, user.id)
     if credential is None:
@@ -104,6 +107,7 @@ async def create(session: AsyncSession, user: User, data: GenerationInput) -> Ge
         },
         model=model,
         requested_groups=groups,
+        style_profile=style,
         input_text=fitted.text,
         input_chars=len(fitted.text),
         is_summarized=fitted.was_truncated,
@@ -232,8 +236,14 @@ async def _do_generate(
         case_set, usage, attempts = await _call_with_retry(provider, request, generation)
         # Mô hình hay sinh lấn sang nhóm không được xin
         case_set.cases = [c for c in case_set.cases if c.group in wanted]
-        case_set.renumber()
+        case_set.renumber(generation.style_profile)
         await case_service.replace_all(session, generation, case_set)
+
+    if generation.style_profile == "vlxp":
+        generation.case_prefix = case_set.case_prefix or "TC_"
+        # Nhánh lô đánh mã theo từng lô; chuẩn hoá lại tuần tự trên toàn bộ dòng đã lưu.
+        await case_service.renumber(session, generation.id)
+        case_set.renumber("vlxp")
 
     generation.original_caseset_json = case_set.model_dump(mode="json")
     generation.general_preconditions = list(case_set.general_preconditions)
@@ -265,7 +275,11 @@ async def _do_generate(
 async def build_prompt(
     session: AsyncSession, generation: Generation, *, image_count: int = 0
 ) -> builder.BuiltPrompt:
-    taxonomy_md = builder.SEED_TAXONOMY
+    taxonomy_md = (
+        builder.SEED_TAXONOMY_VLXP
+        if generation.style_profile == "vlxp"
+        else builder.SEED_TAXONOMY
+    )
     if generation.taxonomy_version_id:
         from app.models.taxonomy_version import TaxonomyVersion
 
@@ -292,6 +306,7 @@ async def build_prompt(
         ticket=generation.ticket,
         extra_note=generation.extra_note,
         image_count=image_count,
+        style_profile=generation.style_profile,
     )
 
 
@@ -390,6 +405,8 @@ async def _generate_by_batches(
         # Mô hình hay trả lấn sang nhóm khác — chỉ nhận đúng nhóm đã xin
         added = [c for c in case_set.cases if c.group in wanted]
         merged.cases.extend(added)
+        if case_set.case_prefix and case_set.case_prefix != "TC-":
+            merged.case_prefix = case_set.case_prefix
         merged.skipped_groups.extend(s for s in case_set.skipped_groups if s.group in wanted)
         for pre in case_set.general_preconditions:
             if pre not in merged.general_preconditions:
@@ -540,7 +557,7 @@ async def _call_with_retry(provider, request: GenerateRequest, generation: Gener
             case_set.screen_name = generation.screen_name
         if generation.ticket and not case_set.ticket:
             case_set.ticket = generation.ticket
-        case_set.renumber()
+        case_set.renumber(generation.style_profile)
         return case_set, usage, attempt
 
     raise LLMError("Không lấy được kết quả hợp lệ từ mô hình.")

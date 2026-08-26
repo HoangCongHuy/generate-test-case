@@ -17,6 +17,11 @@ PROMPT_DIR = Path(__file__).parent
 SEED_SYSTEM = (PROMPT_DIR / "system.md").read_text(encoding="utf-8")
 SEED_TAXONOMY = (PROMPT_DIR / "taxonomy.md").read_text(encoding="utf-8")
 SEED_CONTEXT_VLXP = (PROMPT_DIR / "context_vlxp.md").read_text(encoding="utf-8")
+SEED_SYSTEM_VLXP = (PROMPT_DIR / "system_vlxp.md").read_text(encoding="utf-8")
+SEED_TAXONOMY_VLXP = (PROMPT_DIR / "taxonomy_vlxp.md").read_text(encoding="utf-8")
+
+# Seed "system" theo phong cách đầu ra (DEV-TCGEN-003). P2 thêm khoá "vlxp".
+SEED_SYSTEMS = {"default": SEED_SYSTEM, "vlxp": SEED_SYSTEM_VLXP}
 
 # Rào tài liệu người dùng: mọi thứ trong rào là DỮ LIỆU, không phải chỉ thị (NFR-S7)
 DOC_OPEN = "<<<TAI_LIEU_NGHIEP_VU"
@@ -61,9 +66,13 @@ def build(
     ticket: str | None = None,
     extra_note: str | None = None,
     image_count: int = 0,
+    style_profile: str = "default",
 ) -> BuiltPrompt:
     system = "\n\n---\n\n".join(
-        [SEED_SYSTEM, "# Bộ luật liệt kê case (bắt buộc tuân theo)\n\n" + taxonomy_md]
+        [
+            SEED_SYSTEMS.get(style_profile, SEED_SYSTEM),
+            "# Bộ luật liệt kê case (bắt buộc tuân theo)\n\n" + taxonomy_md,
+        ]
     )
 
     parts: list[str] = [

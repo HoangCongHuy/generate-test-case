@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Mã tài liệu** | DEV-TCGEN-001 |
-| **Phiên bản** | 1.2 |
+| **Phiên bản** | 1.3 |
 | **Ngày lập** | 2026-08-24 |
-| **Đi kèm** | `docs/SRS.md` v1.4 (SRS-TCGEN-001), `docs/ARCHITECTURE.md` v1.0 (ARC-TCGEN-001), `docs/DATABASE.md` v1.2 (DB-TCGEN-001), `docs/UI.md` v1.2 (UI-TCGEN-001) |
+| **Đi kèm** | `docs/SRS.md` v1.5 (SRS-TCGEN-001), `docs/ARCHITECTURE.md` v1.0 (ARC-TCGEN-001), `docs/DATABASE.md` v1.2 (DB-TCGEN-001), `docs/UI.md` v1.2 (UI-TCGEN-001) |
 
 > **Trạng thái: giai đoạn 1–6 đã hiện thực.** Cấu trúc dưới đây khớp với mã nguồn thật. Mỗi khi
 > cấu trúc thật lệch khỏi tài liệu này thì sửa tài liệu ngay trong cùng commit, không để lệch.
@@ -108,14 +108,19 @@ testcase-gen/
 │   │   ├── builder.py             # Ghép: system + taxonomy + bộ ngữ cảnh + tài liệu
 │   │   ├── system.md              # Vai trò, văn phong, điều cấm (không bịa id/thông báo lỗi)
 │   │   ├── taxonomy.md            # HẠT GIỐNG bộ luật A–H — nguồn sự thật là taxonomy_version
-│   │   └── context_vlxp.md        # HẠT GIỐNG bộ ngữ cảnh VLXP (SRS Phụ lục C)
+│   │   ├── context_vlxp.md        # HẠT GIỐNG bộ ngữ cảnh VLXP (SRS Phụ lục C)
+│   │   ├── system_vlxp.md         # Seed system phong cách VLXP (DEV-TCGEN-003)
+│   │   └── taxonomy_vlxp.md       # Seed taxonomy cây section VLXP
 │   │
 │   ├── export/
 │   │   ├── excel_writer.py        # Ghi CaseSet vào workbook; cắt dòng thừa, thay biến tiêu đề
 │   │   ├── template_mapper.py     # Dò dòng tiêu đề, chuẩn hoá tên cột, ánh xạ bí danh
 │   │   ├── default_columns.py     # Tên 12 cột chuẩn + ánh xạ nhãn tiếng Việt (SRS Phụ lục D)
+│   │   ├── default_columns_vlxp.py # Bộ 5 cột + bố cục VLXP (DEV-TCGEN-003)
+│   │   ├── excel_writer_vlxp.py   # Writer VLXP: dòng section, mã công thức, COUNTIF sống
 │   │   └── templates/
-│   │       └── mau-testcase-mac-dinh.xlsx   # ⭐ Mẫu mặc định — đi theo image, KHÔNG ở storage/
+│   │       ├── mau-testcase-mac-dinh.xlsx   # ⭐ Mẫu mặc định — đi theo image
+│   │       └── mau-testcase-vlxp.xlsx       # Mẫu VLXP — profile thứ hai, KHÔNG mặc định
 │   │
 │   ├── logging/                   # ⭐ Ghi log — xem §7
 │   │   ├── setup.py               # configure_logging(): dựng structlog, gọi MỘT lần ở main.py
@@ -136,7 +141,8 @@ testcase-gen/
 │   └── cli.py                     # python -m app.cli create-admin | seed-context
 │
 ├── scripts/
-│   └── build_default_template.py  # Sinh lại mẫu mặc định — sửa ở đây, không sửa tay .xlsx
+│   ├── build_default_template.py  # Sinh lại mẫu mặc định — sửa ở đây, không sửa tay .xlsx
+│   └── build_vlxp_template.py     # Sinh lại mẫu VLXP (DEV-TCGEN-003)
 ├── alembic/versions/              # Di trú CSDL
 ├── tests/
 │   ├── unit/
@@ -478,12 +484,30 @@ Sinh `ENCRYPTION_KEY`:
 | FR-5 Sinh testcase | `services/generation_service.py`, `prompt/`, `providers/` |
 | FR-6 Lưới sửa | `web/generate.py`, `services/case_service.py`, `templates/partials/case_grid.html` |
 | FR-7 Xuất Excel | `export/`, `export/templates/mau-testcase-mac-dinh.xlsx`, `scripts/build_default_template.py` |
+| **Phong cách VLXP** | `models/generation.py` (`style_profile`, `case_prefix`), `prompt/system_vlxp.md`, `prompt/taxonomy_vlxp.md`, `export/excel_writer_vlxp.py`, `export/default_columns_vlxp.py`, `scripts/build_vlxp_template.py` (DEV-TCGEN-003) |
 | FR-8 Lịch sử | `web/history.py`, `services/generation_service.py` |
 | FR-9 Quản trị | `web/admin.py`, `app/cli.py` |
 | **FR-10 Mô hình tuỳ chỉnh** | `providers/custom_provider.py`, `payload_template.py`, `url_guard.py`, `web/profiles.py`, `services/profile_service.py` |
 | NFR-S1, S2 | `security/crypto.py`, `security/masking.py`, `logging/processors.py` (bộ che đặt trước renderer) |
 | Nhật ký thao tác | `services/audit_service.py`, `models/audit_log.py`, `app/cli.py` (purge-audit) |
 | NFR-S9, S10 | `providers/url_guard.py`, `providers/payload_template.py` |
+
+---
+
+## 13. Phong cách đầu ra VLXP (DEV-TCGEN-003)
+
+`generation.style_profile ∈ {default, vlxp}` chọn ở màn sinh (UI-02), chảy xuyên **prompt +
+schema + export**. Bất biến: `default` giữ nguyên hành vi cũ; nhánh `vlxp` chỉ kích hoạt khi cờ bật.
+
+- **Prompt** (`prompt/builder.py`): `SEED_SYSTEMS["vlxp"]` + `SEED_TAXONOMY_VLXP`. Title `Kiểm tra X`,
+  kỳ vọng mirror bước, ma trận biến thể, cây section theo component.
+- **Schema** (`schemas/case.py`): `TestCase.section`, `CaseSet.case_prefix`; `code` nhận thêm dạng
+  `<PREFIX>_<số>` và rỗng; `renumber(style)` tuần tự cho vlxp. Lưu qua `generation_case.section` +
+  `generation.case_prefix`.
+- **Export** (`export/excel_writer_vlxp.py`): mẫu `mau-testcase-vlxp.xlsx` (skeleton dòng 1–10,
+  COUNTIF sống, header 2 tầng Chrome/Lần 1–3, cột KQ hiện tại/Mã lỗi/Ghi chú). Writer chèn dòng
+  section theo cây, ghi **công thức** ở cột mã. Mẫu VLXP là builtin thứ hai tham chiếu theo đường
+  dẫn, **không** đặt `is_default` — không phá mẫu 12 cột chuẩn.
 
 ---
 
@@ -494,3 +518,4 @@ Sinh `ENCRYPTION_KEY`:
 | 1.0 | 2026-08-24 | Bản đầu, đi kèm SRS v1.1 | |
 | 1.1 | 2026-08-24 | Mẫu Excel mặc định: thêm `export/templates/`, `scripts/build_default_template.py`; đi kèm SRS v1.2 | |
 | 1.2 | 2026-08-24 | Đồng bộ với mã nguồn đã hiện thực: bỏ tầng `repositories/` (chưa cần), `schemas/` chỉ còn `case.py`, thêm `providers/json_path.py` và hai tệp hạt giống trong `prompt/` | |
+| 1.3 | 2026-08-27 | Phong cách đầu ra VLXP (DEV-TCGEN-003): thêm `style_profile`/`case_prefix` (Generation), `section` (generation_case), seed `prompt/*_vlxp.md`, `export/default_columns_vlxp.py` + `excel_writer_vlxp.py`, `scripts/build_vlxp_template.py`; migration 0009/0010 | |

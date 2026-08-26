@@ -40,6 +40,7 @@ def _generation():
         model="deepseek-v4-flash",
         screen_name="Sửa danh mục",
         ticket=None,
+        style_profile="default",
     )
 
 

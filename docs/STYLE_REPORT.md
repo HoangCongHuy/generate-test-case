@@ -199,3 +199,19 @@ Ba nhóm việc, theo thứ tự phụ thuộc:
 Lưu ý: N3 đụng đến hợp đồng 12 cột chuẩn của SRS Phụ lục D — nếu làm, cần quyết định đây là
 **profile mẫu thứ hai** (khách hàng VLXP) chứ không thay mẫu mặc định, để không vỡ các khách
 đang dùng khuôn hiện tại.
+
+## 7. Trạng thái thực thi
+
+Đã hiện thực theo `docs/PLAN_VLXP.md` (DEV-TCGEN-003) bằng **profile phong cách xuyên suốt**
+`style_profile ∈ {default, vlxp}` — không thay khuôn mặc định:
+
+- **N1** xong: `TestCase.section`, `CaseSet.case_prefix`; `renumber(style)`; cột
+  `generation.style_profile`/`case_prefix`, `generation_case.section` (migration 0009/0010).
+- **N2** xong: seed `prompt/system_vlxp.md` + `taxonomy_vlxp.md`; builder chọn seed theo profile.
+- **N3** xong: `export/default_columns_vlxp.py` + `excel_writer_vlxp.py` (dòng section, mã công
+  thức, COUNTIF sống, header 2 tầng), mẫu `mau-testcase-vlxp.xlsx` +
+  `scripts/build_vlxp_template.py`.
+
+Khác một điểm so với đề xuất §6: mẫu VLXP là **builtin thứ hai tham chiếu theo đường dẫn** (như
+mẫu mặc định) thay vì một bản ghi `excel_template` trong CSDL — ít bề mặt hơn, vẫn không đặt
+`is_default` nên không phá mẫu 12 cột chuẩn.

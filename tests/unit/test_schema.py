@@ -62,6 +62,36 @@ def test_danh_lai_ma_theo_nhom() -> None:
     assert [c.code for c in case_set.cases] == ["TC-E1", "TC-G1", "TC-E2"]
 
 
+def test_danh_lai_ma_vlxp_tuan_tu() -> None:
+    case_set = CaseSet(
+        screen_name="X",
+        case_prefix="DMKH_",
+        cases=[
+            TestCase(**_case(code="", group="A")),
+            TestCase(**_case(code="", group="E")),
+            TestCase(**_case(code="", group="E")),
+        ],
+    )
+    case_set.renumber("vlxp")
+    assert [c.code for c in case_set.cases] == ["DMKH_1", "DMKH_2", "DMKH_3"]
+
+
+def test_ma_vlxp_va_ma_rong_duoc_chap_nhan() -> None:
+    assert TestCase(**_case(code="DMKH_12")).code == "DMKH_12"
+    assert TestCase(**_case(code="")).code == ""
+    tc = TestCase(**_case(code="", section="Validate > Dropdown"))
+    assert tc.section == "Validate > Dropdown"
+
+
+def test_vlxp_prefix_mac_dinh_sinh_ma_hop_le() -> None:
+    """Model bỏ trống prefix → mặc định 'TC_' phải qua được validator khi dựng lại (to_case_set)."""
+    case_set = CaseSet(screen_name="X", cases=[TestCase(**_case(code="", group="E"))])
+    case_set.renumber("vlxp")
+    code = case_set.cases[0].code
+    assert code == "TC_1"
+    TestCase(**_case(code=code))  # không được raise
+
+
 def test_json_schema_khong_con_tham_chieu_long_nhau() -> None:
     """Vài nhà cung cấp không chấp nhận `$ref`."""
     schema = caseset_json_schema()

@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 CASE_CODE_RE = re.compile(r"^TC-[A-H]\d+$")
+VLXP_CODE_RE = re.compile(r"^[A-Za-z0-9]+_\d+$")
 
 Group = Literal["A", "B", "C", "D", "E", "F", "G", "H"]
 CaseType = Literal["normal", "abnormal", "boundary"]
@@ -43,7 +44,12 @@ class ErrorMessage(BaseModel):
 
 
 class TestCase(BaseModel):
-    code: str = Field(description="Mã case, dạng TC-<nhóm><số thứ tự trong nhóm>, ví dụ TC-G2")
+    code: str = Field(
+        default="",
+        description=(
+            "Mã case: TC-<nhóm><số> hoặc <PREFIX>_<số> (VLXP). Rỗng thì tự đánh lại."
+        ),
+    )
     group: Group
     group_name: str = ""
     title: str
@@ -53,14 +59,26 @@ class TestCase(BaseModel):
     expected: str
     case_type: CaseType = "normal"
     priority: Priority = "Trung bình"
+    section: str = Field(
+        default="",
+        description=(
+            "Vị trí trong cây UI, chỉ dùng ở phong cách VLXP. "
+            "Vd 'Kiểm tra validate > Dropdown Trạng thái'. Đổi giá trị = mở nhánh mới."
+        ),
+    )
 
     @field_validator("code")
     @classmethod
     def _check_code(cls, v: str) -> str:
-        v = v.strip().upper()
-        if not CASE_CODE_RE.match(v):
-            raise ValueError(f"Mã case '{v}' không đúng dạng TC-<A..H><số>")
-        return v
+        v = v.strip()
+        if not v:
+            return v  # renumber() sẽ tự đánh mã
+        upper = v.upper()
+        if CASE_CODE_RE.match(upper):
+            return upper
+        if VLXP_CODE_RE.match(v):
+            return v
+        raise ValueError(f"Mã case '{v}' không đúng dạng TC-<A..H><số> hoặc <PREFIX>_<số>")
 
     @field_validator("group_name")
     @classmethod
@@ -75,6 +93,9 @@ class TestCase(BaseModel):
 class CaseSet(BaseModel):
     screen_name: str
     ticket: str | None = None
+    case_prefix: str = Field(
+        default="TC_", description="Tiền tố mã case ở phong cách VLXP, vd 'DMKH_'. Mặc định 'TC_'."
+    )
     general_preconditions: list[str] = Field(default_factory=list)
     skipped_groups: list[SkippedGroup] = Field(default_factory=list)
     error_messages: list[ErrorMessage] = Field(default_factory=list)
@@ -88,8 +109,17 @@ class CaseSet(BaseModel):
         covered = self.covered_groups()
         return [g for g in REQUIRED_GROUPS if g not in covered]
 
-    def renumber(self) -> None:
-        """Đánh lại mã case theo nhóm, giữ nguyên thứ tự hiện tại."""
+    def renumber(self, style: str = "default") -> None:
+        """Đánh lại mã case, giữ nguyên thứ tự hiện tại.
+
+        - default: theo nhóm A–H → TC-<nhóm><n>.
+        - vlxp: tuần tự toàn bộ → <case_prefix><n> (dòng section do writer tự chèn, không tính).
+        """
+        if style == "vlxp":
+            prefix = self.case_prefix or "TC_"
+            for i, case in enumerate(self.cases, start=1):
+                case.code = f"{prefix}{i}"
+            return
         counters: dict[str, int] = {}
         for case in self.cases:
             counters[case.group] = counters.get(case.group, 0) + 1

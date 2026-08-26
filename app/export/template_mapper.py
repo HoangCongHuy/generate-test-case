@@ -37,22 +37,28 @@ class MappingResult:
         return len(self.column_index)
 
 
-def _canonical_lookup(aliases: dict[str, str]) -> dict[str, str]:
+def _canonical_lookup(
+    aliases: dict[str, str], columns: list[tuple[str, str]]
+) -> dict[str, str]:
     """Chuẩn hoá → khoá nội bộ. Bí danh của quản trị đè lên bí danh mặc định."""
     lookup: dict[str, str] = {}
-    for key, title in COLUMNS:
+    for key, title in columns:
         lookup[normalize(title)] = key
     for alias, target in {**DEFAULT_ALIASES, **aliases}.items():
-        target_key = next((k for k, t in COLUMNS if t == target), None)
+        target_key = next((k for k, t in columns if t == target), None)
         if target_key:
             lookup[normalize(alias)] = target_key
     return lookup
 
 
 def detect(
-    sheet: Worksheet, aliases: dict[str, str] | None = None, hint_row: int | None = None
+    sheet: Worksheet,
+    aliases: dict[str, str] | None = None,
+    hint_row: int | None = None,
+    columns: list[tuple[str, str]] | None = None,
 ) -> MappingResult:
-    lookup = _canonical_lookup(aliases or {})
+    cols = columns or COLUMNS
+    lookup = _canonical_lookup(aliases or {}, cols)
     rows_to_try = [hint_row] if hint_row else []
     rows_to_try += [r for r in range(1, MAX_HEADER_SCAN_ROWS + 1) if r != hint_row]
 
@@ -75,11 +81,11 @@ def detect(
             header_row=row_idx,
             column_index=mapping,
             unmapped_titles=unmapped,
-            missing_keys=[k for k, _ in COLUMNS if k not in mapping],
+            missing_keys=[k for k, _ in cols if k not in mapping],
         )
         if best is None or result.mapped_count > best.mapped_count:
             best = result
-        if result.mapped_count >= len(COLUMNS):
+        if result.mapped_count >= len(cols):
             break
 
     if best is None or best.mapped_count < MIN_MATCHES_TO_ACCEPT:

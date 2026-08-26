@@ -76,6 +76,7 @@ def _generation(groups: list[str] | None = None) -> SimpleNamespace:
         model="deepseek-v4-flash",
         screen_name="Sửa danh mục",
         ticket="VLMS-3154",
+        style_profile="default",
     )
 
 

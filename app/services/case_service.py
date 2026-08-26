@@ -83,6 +83,7 @@ async def replace_all(
             expected=case.expected,
             case_type=case.case_type,
             priority=case.priority,
+            section=case.section,
         )
         session.add(row)
         rows.append(row)
@@ -121,6 +122,7 @@ async def append_cases(
             expected=case.expected,
             case_type=case.case_type,
             priority=case.priority,
+            section=case.section,
         )
         session.add(row)
         added.append(row)
@@ -185,6 +187,7 @@ async def duplicate(session: AsyncSession, case: GenerationCase) -> GenerationCa
         expected=case.expected,
         case_type=case.case_type,
         priority=case.priority,
+        section=case.section,
         is_user_added=True,
         is_edited=True,
     )
@@ -205,9 +208,20 @@ async def reorder(session: AsyncSession, generation_id: int, ordered_ids: list[i
 
 
 async def renumber(session: AsyncSession, generation_id: int) -> None:
-    """Đánh lại mã case theo nhóm, giữ thứ tự hiện tại (SRS FR-6.5)."""
+    """Đánh lại mã case, giữ thứ tự hiện tại (SRS FR-6.5).
+
+    default: theo nhóm A–H → TC-<nhóm><n>. vlxp: tuần tự toàn bộ → <case_prefix><n>.
+    """
+    generation = await session.get(Generation, generation_id)
+    cases = await list_cases(session, generation_id)
+    if generation is not None and generation.style_profile == "vlxp":
+        prefix = generation.case_prefix or "TC_"
+        for index, case in enumerate(cases, start=1):
+            case.case_code = f"{prefix}{index}"
+        await session.flush()
+        return
     counters: dict[str, int] = {}
-    for case in await list_cases(session, generation_id):
+    for case in cases:
         counters[case.group_code] = counters.get(case.group_code, 0) + 1
         case.case_code = f"TC-{case.group_code}{counters[case.group_code]}"
     await session.flush()
@@ -218,6 +232,7 @@ def to_case_set(generation: Generation, cases: list[GenerationCase]) -> CaseSet:
     return CaseSet(
         screen_name=generation.screen_name,
         ticket=generation.ticket,
+        case_prefix=generation.case_prefix or "TC_",
         general_preconditions=list(generation.general_preconditions or []),
         skipped_groups=[SkippedGroup(**s) for s in (generation.skipped_groups or [])],
         error_messages=[ErrorMessage(**e) for e in (generation.error_messages or [])],
@@ -233,6 +248,7 @@ def to_case_set(generation: Generation, cases: list[GenerationCase]) -> CaseSet:
                 expected=c.expected,
                 case_type=c.case_type,  # type: ignore[arg-type]
                 priority=c.priority,  # type: ignore[arg-type]
+                section=c.section,
             )
             for c in cases
         ],

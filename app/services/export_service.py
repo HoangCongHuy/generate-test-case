@@ -15,8 +15,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.export import excel_writer
+from app.export import excel_writer, excel_writer_vlxp
 from app.export.default_columns import BUILTIN_TEMPLATE_PATH
+from app.export.default_columns_vlxp import (
+    BUILTIN_VLXP_SHEET_NAME,
+    BUILTIN_VLXP_TEMPLATE_PATH,
+)
+from app.export.default_columns_vlxp import HEADER_ROW as VLXP_HEADER_ROW
 from app.models.excel_template import ExcelTemplate
 from app.models.generation import Generation
 from app.services import case_service
@@ -91,14 +96,26 @@ async def build_xlsx(
     template_id: int | None = None,
     author: str = "",
 ) -> ExportResult:
+    cases = await case_service.list_cases(session, generation.id)
+    case_set = case_service.to_case_set(generation, cases)
+
+    if generation.style_profile == "vlxp":
+        template = await session.get(ExcelTemplate, template_id) if template_id else None
+        content, unmapped = excel_writer_vlxp.build_xlsx_vlxp(
+            case_set,
+            template_path=resolve_path(template) if template else BUILTIN_VLXP_TEMPLATE_PATH,
+            sheet_name=template.sheet_name if template else BUILTIN_VLXP_SHEET_NAME,
+            header_row=template.header_row if template else VLXP_HEADER_ROW,
+            aliases=dict(template.column_alias_json or {}) if template else {},
+            author=author,
+        )
+        return ExportResult(build_filename(generation), content, unmapped)
+
     template = (
         await session.get(ExcelTemplate, template_id)
         if template_id
         else await default_template(session)
     )
-    cases = await case_service.list_cases(session, generation.id)
-    case_set = case_service.to_case_set(generation, cases)
-
     content, unmapped = excel_writer.build_xlsx(
         case_set,
         template_path=resolve_path(template),

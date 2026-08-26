@@ -39,6 +39,7 @@ router = APIRouter(tags=["generate"])
 CASE_TYPES = [("normal", "Bình thường"), ("abnormal", "Bất thường"), ("boundary", "Biên")]
 CASE_TYPE_LABELS = dict(CASE_TYPES)
 PRIORITIES = ["Cao", "Trung bình", "Thấp"]
+STYLE_PROFILE_OPTIONS = [("default", "Mặc định (12 cột chuẩn)"), ("vlxp", "VLXP")]
 
 
 async def _new_context(session, user, **extra):
@@ -57,6 +58,7 @@ async def _new_context(session, user, **extra):
         "models": models,
         "selected_model": _pick_model(chosen, models),
         "use_select": credential_service.uses_select(chosen.profile, models) if chosen else False,
+        "style_profiles": STYLE_PROFILE_OPTIONS,
         **extra,
     }
 
@@ -124,6 +126,7 @@ async def create_generation(
     model: str = Form(""),
     extra_note: str = Form(""),
     document_text: str = Form(""),
+    style_profile: str = Form("default"),
     files: list[UploadFile] = File(default=[]),
 ):
     settings = get_settings()
@@ -180,6 +183,7 @@ async def create_generation(
                 extra_note=extra_note,
                 document_text=combined,
                 read_result=read_result,
+                style_profile=style_profile,
             ),
         )
     except (GenerationRefused, ValueError) as exc:

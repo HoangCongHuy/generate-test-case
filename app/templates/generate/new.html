@@ -62,14 +62,22 @@
     </div>
 
     <div class="row g-3 mt-1">
-      <div class="col-md-8">
+      <div class="col-md-6">
         <label class="form-label" for="screen">Màn hình / chức năng <span class="text-danger">*</span></label>
         <input class="form-control" id="screen" name="screen_name" required
                placeholder="Ví dụ: Sửa danh mục chương trình đào tạo" value="{{ form.screen_name or '' }}">
       </div>
-      <div class="col-md-4">
+      <div class="col-md-3">
         <label class="form-label" for="ticket">Mã ticket</label>
         <input class="form-control" id="ticket" name="ticket" placeholder="VLMS-3154" value="{{ form.ticket or '' }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="style_profile">Phong cách đầu ra</label>
+        <select class="form-select" id="style_profile" name="style_profile">
+          {% for val, label in style_profiles %}
+          <option value="{{ val }}" {% if (form.get('style_profile') or 'default') == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
       </div>
     </div>
 
