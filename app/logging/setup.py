@@ -12,7 +12,12 @@ from app.logging.processors import make_truncator, mask_secrets
 
 
 def configure_logging(settings: Settings) -> None:
-    logging.basicConfig(format="%(message)s", stream=sys.stdout, level=settings.log_level.upper())
+    if settings.log_file is not None:
+        settings.log_file.parent.mkdir(parents=True, exist_ok=True)
+        stream = settings.log_file.open("a", encoding="utf-8")
+    else:
+        stream = sys.stdout
+    logging.basicConfig(format="%(message)s", stream=stream, level=settings.log_level.upper())
     renderer = (
         structlog.dev.ConsoleRenderer()
         if settings.log_format == "console"
@@ -32,7 +37,7 @@ def configure_logging(settings: Settings) -> None:
         wrapper_class=structlog.make_filtering_bound_logger(
             logging.getLevelName(settings.log_level.upper())
         ),
-        logger_factory=structlog.PrintLoggerFactory(),
+        logger_factory=structlog.PrintLoggerFactory(file=stream),
         cache_logger_on_first_use=True,
     )
 

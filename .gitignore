@@ -5,6 +5,7 @@ __pycache__/
 .env
 storage/uploads/*
 storage/templates/*
+storage/logs/*
 !storage/**/.gitkeep
 .pytest_cache/
 .ruff_cache/

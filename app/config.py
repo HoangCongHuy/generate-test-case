@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     # --- tuỳ chọn ---------------------------------------------------------
     log_level: str = "INFO"
     log_format: str = "json"
+    log_file: Path | None = None
     log_max_field_chars: int = 500
     audit_retention_days: int = 365
     max_upload_mb: int = 10
